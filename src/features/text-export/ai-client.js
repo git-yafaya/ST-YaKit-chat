@@ -21,6 +21,16 @@ function replyText(data, textCompletion, detailed) {
     return text;
 }
 
+// 上游报错的原因（如模型不存在、余额不足）原样带一句给用户，看得出该改哪里；疑似密钥的片段打码。
+export function upstreamDetail(data) {
+    const values = [data?.error?.message, data?.error, data?.message, data?.detail];
+    const text = values.find(value => typeof value === 'string' && value.trim());
+    if (!text) return '';
+    const plain = text.replace(/\s+/gu, ' ').replace(/\b(sk|key|pk)-[\w-]{4,}/giu, '$1-***').trim();
+    const chars = Array.from(plain);
+    return chars.length > 160 ? `${chars.slice(0, 160).join('')}…` : plain;
+}
+
 async function request(context, path, body, signal, textCompletion = false, detailed = false) {
     if (signal?.aborted) throw new Error('生成已取消或超时，请重试');
     let headers;
@@ -37,8 +47,9 @@ async function request(context, path, body, signal, textCompletion = false, deta
         const requestSignal = textCompletion && body.api_type === 'koboldcpp' ? undefined : signal;
         response = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body), signal: requestSignal });
         if (response.ok) data = await response.json();
-        else if (detailed && response.status === 429) {
-            try { data = await response.json(); } catch { /* 限速页可能没有 JSON 正文。 */ }
+        else {
+            // 失败时也读正文：限速要看等待时间，其他错误要看上游原因；没有 JSON 正文时忽略。
+            try { data = await response.json(); } catch { /* 错误页可能没有 JSON 正文。 */ }
         }
     } catch {
         if (signal?.aborted) throw new Error('生成已取消或超时，请重试');
@@ -54,7 +65,11 @@ async function request(context, path, body, signal, textCompletion = false, deta
         const limited = legacyClient.rateLimitError(response, data);
         if (limited) throw limited;
     }
-    if (!response.ok || data?.error) throw new Error('模型请求失败，请检查地址、密钥和模型设置后重试');
+    if (!response.ok || data?.error) {
+        const detail = upstreamDetail(data);
+        throw new Error(detail ? `模型请求失败（${detail}），请检查地址、密钥和模型设置后重试`
+            : '模型请求失败，请检查地址、密钥和模型设置后重试');
+    }
     return replyText(data, textCompletion, detailed);
 }
 
