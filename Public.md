@@ -7,7 +7,7 @@
 - **入口文件**：`src/index.js`（`manifest.json` 的 `js`），只引用两个总文件——业务总文件 `src/business.js` 与界面总文件 `src/ui/panel/index.js`；入口自己只做三件事：写 `version`、组装并冻结 `globalThis.YaKitChat`、调用 `initPanelUI(api, getContext)`，另用 `export * from './business.js'` 透传业务侧的模块级导出；样式入口 `src/ui/style.css`。
 - **界面结构**：酒馆页面上是弹窗外壳（标题栏、页签、主题按钮）；面板内容渲染在独立 iframe `src/ui/page/index.html`，通过 `parent.YaKitChat` 调用业务。
 - **公开 API 一览**（均在 `globalThis.YaKitChat` 上，对象已冻结）：`version`；`exportUI`（文本导出、标签识别与正则 AI 辅助，11 个）；`polishUI`（润色，20 个）；`presets`（导出预设与备份，13 个）；`styles`（文风预设，9 个）；`apiUI`（API 配置、自定义提示词三类各一个库、助手、请求参数）；`updater.{checkUpdate, update}`；`notice.{listInstalled, fetchNewer}`；既有函数 `readCurrentChat`、`filterMessages`、`cleanMessages`、`saveTxt`、`saveExport`、`getEpubPreferences`、`saveEpubPreferences` 及底层副 API 配置与提示词管理函数。
-- **当前还没做什么**：v0.7.0 的整理标签、三组规则、酒馆聊天导出与预设叠加只有离线测试和真实页面的只读核对，写入规则、叠加切换与导出文件都没在真实环境跑过（这些不需要 AI 请求，小主复测即可）；润色功能仍在测试中，已知可能出现回复格式不对、被模型拒绝、字数变少或效果不理想，世界书开关与重写后的提示词未经真实 API 对照测试；插画小说带图导出（含润色导出）、本次任务写入与请求组装、正则 AI 清洗后样本均只有离线测试和只读接入检查，未经真实 API 与整体复测；助手请求没有控制模型思考强度，带思考的模型在正则任务上可能消耗大量输出额度；真实模型润色全流程、服务器结果读写、文风与提示词写操作、采样参数实际送达、润色导出下载均未经真实 API 与整体复测（只有离线测试和只读接入核对）；插画位置固定（锚点流程）只有业务侧离线检查与带图验证，小主本机没有带图聊天，未做整体复测，发布说明里已请用户遇到偏移反馈；远端更新公告读取未测通（本机 SSH 远端返回 HTTP 500）；assistant 预填充未实现；润色不支持群聊；「备份全部」不含 API 配置与密钥、助手接口与采样、请求参数、润色设置与结果；EPUB 章节设置界面与业务都已完成（54 项离线检查通过），实际导出的 EPUB 文件待小主复测；入口两总文件拆分（新增 `src/business.js`）已完成业务迁移、54 项离线检查通过，待小主整体复测。
+- **当前还没做什么**：v0.7.0 的整理标签、三组规则、酒馆聊天导出与预设叠加只有离线测试和真实页面的只读核对，写入规则、叠加切换与导出文件都没在真实环境跑过（这些不需要 AI 请求，小主复测即可）；润色功能仍在测试中，已知可能出现回复格式不对、被模型拒绝、字数变少或效果不理想，世界书开关与重写后的提示词未经真实 API 对照测试；润色机制重写（只润色 AI 楼、user 楼可选作提示、system/user 分开、前情摘要、按字数上限分段、EPUB 按导出页分章、部分导出）只有仿真聊天加模拟接口的离线测试，未经真实 API；插画小说带图导出（含润色导出）、本次任务写入与请求组装、正则 AI 清洗后样本均只有离线测试和只读接入检查，未经真实 API 与整体复测；助手请求没有控制模型思考强度，带思考的模型在正则任务上可能消耗大量输出额度；真实模型润色全流程、服务器结果读写、文风与提示词写操作、采样参数实际送达、润色导出下载均未经真实 API 与整体复测（只有离线测试和只读接入核对）；插画位置固定（锚点流程）只有业务侧离线检查与带图验证，小主本机没有带图聊天，未做整体复测，发布说明里已请用户遇到偏移反馈；远端更新公告读取未测通（本机 SSH 远端返回 HTTP 500）；assistant 预填充未实现；润色不支持群聊；「备份全部」不含 API 配置与密钥、助手接口与采样、请求参数、润色设置与结果；EPUB 章节设置界面与业务都已完成（54 项离线检查通过），实际导出的 EPUB 文件待小主复测；入口两总文件拆分（新增 `src/business.js`）已完成业务迁移、54 项离线检查通过，待小主整体复测。
 
 ## 仓库结构
 
@@ -135,8 +135,8 @@ ST-YaKit-chat/
 7. 润色页（`src/ui/page/polish.js`）：
    - 打开时 `loadSettings()`、`getContext()`、`presets.list()`、`styles.list()` + `getActiveId()`、`getJob()`；没有任务时 `planSegments(settings)` 显示按楼层的原文预览与「约 N 次请求」（段数），设置或导出页设置变化时重新分段
    - 首次 `getJob()` 可能同步返回 null 而服务器结果仍在读取，读回后由 `onJobChange` 推送；界面据此切换到结果视图
-   - 「开始润色」`start(settings)` 只润色第 1 段后进入 `review`；「继续润色」`resume()`；「停止」`stop()`；整段「重新润色」`retrySegment(index)`；选中楼层后「重新润色选中的楼层」`estimateRedo(floors)` 显示次数，`redoFloors(floors)` 执行；逐楼修改 `editFloor(floor, text)`；「润色新增部分」`appendNew()`；「清空结果」`clearJob()`；全部段 done 后「导出」`exportFile({fileName})`
-   - 润色设置抽屉：导出预设（`presetId`，含 `export`）、文风（直接调用 `styles.activate`，不锁定）、楼层范围、每次发送（`chunkMode` / `chunkFloors`）、文件名；已有任务时锁住导出预设、楼层范围、每次发送
+   - 「开始润色」`start(settings)` 只润色第 1 段后进入 `review`；「继续润色」`resume()`；「停止」`stop()`；整段「重新润色」`retrySegment(index)`；选中楼层后「重新润色选中的楼层」`estimateRedo(floors)` 显示次数，`redoFloors(floors)` 执行；逐楼修改 `editFloor(floor, text)`；「润色新增部分」`appendNew()`；「清空结果」`clearJob()`；全部段 done 后「导出」`exportFile({fileName})`，没润色完时 `exportFile({partial: true})` 只导出已完成的楼
+   - 润色设置抽屉：导出预设（`presetId`，含 `export`）、文风（直接调用 `styles.activate`，不锁定）、楼层范围、每次发送（`chunkMode` / `chunkFloors`）、带上用户发言（`userContext`，默认关）、文件名；已有任务时锁住导出预设、楼层范围、每次发送
    - 进度、限速倒计时（`waitUntil`）、首段完成 / 结束 / 自动停止的提示由界面根据任务快照完成；弹窗关着时用宿主 `toastr`
 8. 预设（`src/ui/page/preset.js` 导出预设、`src/ui/page/style-preset.js` 文风预设）：
    - 卡片右上角分段切换「导出预设 / 文风预设」；「备份全部」「从备份恢复」在卡片上方
