@@ -63,6 +63,8 @@ export function restoreRecord(value) {
                 if (images.length) floor.images = images;
                 else delete floor.images;
             }
+            // user 楼提示是新字段，旧结果没有；格式不对时丢掉提示，不影响正文。
+            if (Object.hasOwn(floor, 'cue') && !(typeof floor.cue === 'string' && floor.cue.trim())) delete floor.cue;
             if (floor.status === 'running') floor.status = floor.polished === null ? 'pending' : 'done';
         }
         segment.original = segment.floors.map(floor => floor.original).join('\n\n');
@@ -73,6 +75,8 @@ export function restoreRecord(value) {
         if (segment.floors.every(floor => floor.status === 'done')) segment.status = 'done';
         else if (segment.status === 'running' || segment.status === 'done') segment.status = 'pending';
         segment.error = typeof segment.error === 'string' ? segment.error : null;
+        // 前情摘要是新字段：旧结果没有就是 null，下一段只是少带一份前情。
+        segment.summary = typeof segment.summary === 'string' && segment.summary.trim() ? segment.summary : null;
     }
     if (job.status === 'running') {
         job.status = 'stopped';

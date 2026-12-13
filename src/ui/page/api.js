@@ -62,9 +62,9 @@
   ];
   // 固定提示词在编辑抽屉里的说明：只有通用破限词显示
   const PROMPT_NOTES = {
-    jailbreak: '单独作为 system 消息发送；正文空着时这次就不发破限词。',
+    jailbreak: '作为 system 消息放在最前面发送；正文空着时这次就不发破限词。',
     regex: '正文会放在 user 消息开头，后面由程序接上本次的材料和输出格式。',
-    polish: '正文会放在 user 消息开头，后面由程序接上本次的材料和输出格式。',
+    polish: '正文放在 system 消息里，程序在后面接上材料说明和输出格式；每次的原文和材料放在 user 消息。',
   };
   let profiles = [];
   let activeProfileId = null;

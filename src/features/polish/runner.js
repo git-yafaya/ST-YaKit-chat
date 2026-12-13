@@ -1,12 +1,21 @@
 import { applyFloorText, syncSegment } from './floors.js';
+import { PREVIOUS_CHARS } from './generate.js';
 
 export async function runBatches({ job, batches, generate, signal, isActive, checkpoint, onWait, review = false, redo = false }) {
     const active = () => isActive() && !signal?.aborted;
     const allFloors = job.segments.flatMap(segment => segment.floors);
-    const tail = text => Array.from(text || '').slice(-300).join('');
+    const tail = text => Array.from(text || '').slice(-PREVIOUS_CHARS).join('');
     const previousTail = floor => {
         const previous = allFloors[allFloors.findIndex(item => item.floor === floor) - 1];
         return tail(previous?.polished ?? previous?.original);
+    };
+    // 前情取这一段之前最近一段写下的摘要；某段没写出摘要时再往前找，都没有就不带。
+    const summaryBefore = segment => {
+        for (let index = job.segments.indexOf(segment) - 1; index >= 0; index--) {
+            const summary = job.segments[index].summary;
+            if (typeof summary === 'string' && summary.trim()) return summary;
+        }
+        return null;
     };
     let failures = 0, failed = false;
     for (const batch of batches) {
@@ -30,9 +39,13 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
             });
             let result;
             try {
-                result = await generate(remaining.map(floor => ({ floor: floor.floor, text: floor.original })),
-                    redo ? '' : previousTail(remaining[0].floor), signal,
-                    value => { if (active()) onWait?.(value); }, limitBudget, currentReferences);
+                result = await generate(remaining.map(floor => ({ floor: floor.floor, text: floor.original, cue: floor.cue })), {
+                    previousTail: redo ? '' : previousTail(remaining[0].floor),
+                    summary: summaryBefore(batch.segments[0]),
+                    references: currentReferences,
+                    // 选楼重做只改个别楼，不重写这一段的前情。
+                    wantSummary: !redo,
+                }, signal, value => { if (active()) onWait?.(value); }, limitBudget);
             } catch (cause) {
                 if (!active()) return;
                 error = cause;
@@ -41,6 +54,10 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
             if (!active()) return;
             for (const [offset, item] of result.completed.entries()) applyFloorText(remaining[offset], item.text);
             completed += result.completed.length;
+            // 写到这一段最后一楼的那次请求带回的摘要，就是到这段为止的前情。
+            if (!redo && completed === floors.length && result.summary && batch.segments.length === 1) {
+                batch.segments[0].summary = result.summary;
+            }
             for (const segment of batch.segments) syncSegment(segment);
             // 完整楼层先落盘，保存失败由调用方停止整轮，不能当作模型失败后继续。
             if (result.completed.length) await checkpoint(batch.segments);

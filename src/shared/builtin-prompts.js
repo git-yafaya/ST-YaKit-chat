@@ -1,4 +1,4 @@
-import { ASSISTANT_RULES } from './assistant-prompts.js';
+import { ASSISTANT_RULES, LEGACY_ASSISTANT_RULES } from './assistant-prompts.js';
 
 const builtinId = 'builtin-jailbreak-universal';
 // 正则助手、润色助手的提示词也各自成库：内置一条默认的，用户可以再建自己的
@@ -22,7 +22,8 @@ export function ensureAssistPrompts(settings) {
         let record = store.items.find(item => item.id === group.id);
         if (!record) {
             const saved = settings.corePrompts?.[kind];
-            const edited = typeof saved === 'string' && saved.trim() && saved !== ASSISTANT_RULES[kind];
+            const edited = typeof saved === 'string' && saved.trim() && saved !== ASSISTANT_RULES[kind]
+                && !(LEGACY_ASSISTANT_RULES[kind] ?? []).includes(saved);
             record = {
                 id: group.id,
                 name: group.name,
@@ -30,6 +31,10 @@ export function ensureAssistPrompts(settings) {
                 contentEdited: edited,
             };
             store.items.unshift(record);
+        }
+        // 内置条目没改过、还是上一版默认正文时，换成新版默认，改过的保留。
+        if (record.contentEdited !== true && (LEGACY_ASSISTANT_RULES[kind] ?? []).includes(record.content)) {
+            record.content = ASSISTANT_RULES[kind];
         }
         if (!store.items.some(item => item.id === store.activeId)) store.activeId = group.id;
     }

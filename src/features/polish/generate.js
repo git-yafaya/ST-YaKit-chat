@@ -1,6 +1,6 @@
 import { getAssistantSelection } from '../assistant-management/index.js';
 import { getMainClient, generateSecondary } from '../text-export/ai-client.js';
-import { buildAssistantTask } from '../../shared/assistant-prompts.js';
+import { buildPolishPrompt } from '../../shared/assistant-prompts.js';
 import { buildInputsText } from './task-inputs.js';
 import { getRequestSettings, withRequestTimeout } from '../../shared/ai-request.js';
 
@@ -20,7 +20,11 @@ export async function getContext() {
     }
 }
 
-const OPEN_TAG = /^<floor\s+n\s*=\s*["']?(\d+)["']?\s*>/iu;
+// 模型偶尔给楼层标签多加属性（如 n="3" status="done"），只认 n。
+const OPEN_TAG = /^<floor\b[^>]*?\bn\s*=\s*["']?(\d+)["']?[^>]*>/iu;
+const SUMMARY = /<summary\s*>([\s\S]*?)<\/summary\s*>/iu;
+// 输入里的提示容器，模型偶尔照抄回来；它们不是正文，解析前去掉。
+const ECHOED_INPUT = /<(user_turn|previous|next|story_so_far)\s*>[\s\S]*?<\/\1\s*>/giu;
 const CLOSE_TAG = /<\/floor\s*>/iu;
 const ANY_FLOOR_TAG = /<\/?floor\b/iu;
 // 截断时最后可能只写出半个开始标签
@@ -31,7 +35,7 @@ function stripWrapper(text) {
     const first = text.search(/<floor\b/iu);
     let rest = first > 0 ? text.slice(first) : text;
     rest = rest.replace(/(?:\s*<\/original>)?(?:\s*```)?\s*$/u, '');
-    return rest;
+    return rest.replace(ECHOED_INPUT, '');
 }
 
 export function parseFloors(response, floors) {
@@ -60,8 +64,9 @@ export function parseFloors(response, floors) {
         completed.push({ floor, text });
         rest = body.slice(close.index + close[0].length).trimStart();
     }
-    if (rest) throw invalid('最后一楼后面多写了内容');
-    return { completed, resumeFloor: null };
+    // 楼层写完后只取前情摘要；其余多写的说明不影响正文，忽略。
+    const summary = SUMMARY.exec(rest)?.[1]?.trim() || null;
+    return { completed, resumeFloor: null, summary };
 }
 
 function checkCancelled(signal) {
@@ -101,6 +106,22 @@ async function worldInfoFor(host, floors) {
     }
 }
 
+// 一句话告诉模型谁是谁；群聊不支持润色，这里只看单角色聊天。
+function castText(host) {
+    const clean = value => typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim().slice(0, 60) : '';
+    const char = clean(host.name2);
+    const user = clean(host.name1);
+    if (!char && !user) return '';
+    return [char && `角色：${char}`, user && `用户扮演的主角：${user}`].filter(Boolean).join('；');
+}
+
+const clip = (text, count, fromEnd) => {
+    const chars = Array.from(typeof text === 'string' ? text : '');
+    return (fromEnd ? chars.slice(-count) : chars.slice(0, count)).join('');
+};
+export const PREVIOUS_CHARS = 500;
+export const SUMMARY_CHARS = 800;
+
 export function createGenerator(context, inputs = null, { worldInfo = false } = {}) {
     // 每轮操作开始时固定接口、采样、破限词、文风、润色提示词和本次任务输入，本轮续写与重试沿用。
     const { api, sampling, jailbreak, prompt, rules: assistRules } = structuredClone(getAssistantSelection('polish'));
@@ -108,37 +129,45 @@ export function createGenerator(context, inputs = null, { worldInfo = false } = 
     const inputsText = buildInputsText(structuredClone(inputs));
     const { timeoutSeconds, retries, maxTokens } = getRequestSettings();
     const host = { ...context };
+    const cast = castText(host);
+    // 规则、标签说明和输出格式不随段落变，放 system；破限词在最前面，合成一条，兼容只认一条 system 的接口。
+    const system = [jailbreak?.content?.trim() ? jailbreak.content : '', buildPolishPrompt(promptText)].filter(Boolean).join('\n\n');
     let clientPromise;
-    return async function generate(floors, previousTail, signal, onWait, limitBudget = { waitedSeconds: 0 }, references = []) {
+    // context：previousTail 前一楼结尾、summary 已有前情、references 选楼重做的前后参考、wantSummary 是否要模型更新前情。
+    return async function generate(floors, extra = {}, signal, onWait, limitBudget = { waitedSeconds: 0 }) {
         checkCancelled(signal);
         if (!Array.isArray(floors) || !floors.length || floors.some((item, index) => !Number.isInteger(item?.floor)
             || item.floor < 0 || typeof item.text !== 'string' || !item.text.trim()
             || (index > 0 && item.floor <= floors[index - 1].floor))) {
             throw new Error('这一段没有可润色的正文');
         }
-        floors = floors.map(({ floor, text }) => ({ floor, text }));
+        const { previousTail = '', summary = null, references = [], wantSummary = true } = extra ?? {};
+        floors = floors.map(({ floor, text, cue }) => ({ floor, text, cue: typeof cue === 'string' && cue.trim() ? cue.trim() : null }));
         const worldInfoText = worldInfo ? await worldInfoFor(host, floors) : '';
         checkCancelled(signal);
         const buildMessages = () => {
-            const messages = [];
-            if (jailbreak?.content?.trim()) messages.push({ role: 'system', content: jailbreak.content });
-            const tail = typeof previousTail === 'string' ? Array.from(previousTail).slice(-300).join('') : '';
+            const tail = clip(previousTail, PREVIOUS_CHARS, true);
+            const story = clip(summary, SUMMARY_CHARS, false).trim();
             const referenceText = references.map(({ startFloor, endFloor, previous, next }) => {
-                const before = Array.from(previous || '').slice(-300).join('');
-                const after = Array.from(next || '').slice(0, 300).join('');
+                const before = clip(previous, PREVIOUS_CHARS, true);
+                const after = clip(next, 300, false);
                 return `第 ${startFloor} 至 ${endFloor} 楼衔接参考（仅供参考，不输出）：\n`
                     + `<previous>${before}</previous>\n<next>${after}</next>`;
             }).join('\n\n');
-            const original = floors.map(({ floor, text }) => `<floor n="${floor}">${text}</floor>`).join('\n');
-            const task = (prompt?.content?.trim() ? `文风要求：\n<style>${prompt.content}</style>\n\n` : '')
+            const original = floors.map(({ floor, text, cue }) => (cue ? `<user_turn>${cue}</user_turn>\n` : '')
+                + `<floor n="${floor}">${text}</floor>`).join('\n');
+            // 越靠后越贴近原文：人物、文风、补充材料、设定、前情、上一楼结尾，最后是原文。
+            const task = (cast ? `人物：\n<cast>${cast}</cast>\n\n` : '')
+                + (prompt?.content?.trim() ? `文风要求：\n<style>${prompt.content}</style>\n\n` : '')
                 + inputsText
                 + (worldInfoText ? `世界书（仅供理解设定，不输出）：\n<world_info>${worldInfoText}</world_info>\n\n` : '')
+                + (story ? `前情摘要（仅供保持前后一致，不输出）：\n<story_so_far>${story}</story_so_far>\n\n` : '')
                 + (tail ? `前一楼结尾（仅供衔接，不输出）：\n<previous>${tail}</previous>\n\n` : '')
                 + (referenceText ? `${referenceText}\n\n` : '')
-                + `请按编号逐楼润色以下原文：\n<original>${original}</original>`;
+                + `请按编号逐楼润色以下原文：\n<original>\n${original}\n</original>`
+                + (wantSummary ? '' : '\n\n这次是选楼重做，写完楼层即可，不用输出 summary。');
             // 文风和原文只插入一次，不展开其中的宏或替换标记。
-            messages.push({ role: 'user', content: buildAssistantTask('polish', promptText, task) });
-            return messages;
+            return [{ role: 'system', content: system }, { role: 'user', content: task }];
         };
         // 输出上限取「参数」里的设置，不随原文字数调整。
         for (let attempt = 0; attempt <= retries;) {
@@ -166,7 +195,11 @@ export function createGenerator(context, inputs = null, { worldInfo = false } = 
                     continue;
                 }
                 if (error?.code === 'AI_RULE_FORMAT') response = { text: '', finishReason: null };
-                else throw new Error('AI 润色请求失败，请检查当前 API 的连接和额度后重试');
+                // 保留具体原因（连不上、密钥不对、模型不存在、上游报错），只给笼统提示时看不出该改哪里。
+                else {
+                    const reason = typeof error?.message === 'string' && /[\u3400-\u9fff]/u.test(error.message) ? error.message : '';
+                    throw new Error(reason || 'AI 润色请求失败，请检查当前 API 的连接和额度后重试', { cause: error });
+                }
             }
             checkCancelled(signal);
             try {

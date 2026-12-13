@@ -47,7 +47,7 @@ export function planRedo(job, selected, settings) {
             const endFloor = batch.floors[end].floor;
             batch.references.push({
                 startFloor, endFloor,
-                previous: Array.from(text(saved[positions.get(startFloor) - 1])).slice(-300).join(''),
+                previous: Array.from(text(saved[positions.get(startFloor) - 1])).slice(-500).join(''),
                 next: Array.from(text(saved[positions.get(endFloor) + 1])).slice(0, 300).join(''),
             });
             start = end + 1;
