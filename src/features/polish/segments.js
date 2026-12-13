@@ -1,6 +1,6 @@
 import { readSettings, updateSettings } from '../../shared/settings.js';
 import { readChat } from '../text-export/read-chat.js';
-import { filterMessages } from '../text-export/filter-messages.js';
+import { filterMessages, getMessageType } from '../text-export/filter-messages.js';
 import { cleanByGroups } from '../text-export/clean-messages.js';
 import { loadSettings as loadExportSettings, normalizeSettings as normalizeExportSettings, parseRule, parseReplaceRule, commentMode } from '../text-export/export-ui-settings.js';
 import { list as listPresets } from '../presets/store.js';
@@ -8,6 +8,11 @@ import { extractMessageImages } from '../text-export/illustrations.js';
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const CHUNK_FLOORS = { fewer: 20, balanced: 10, quality: 5 };
+// 档位同时限制一次的原文字数：酒馆 AI 楼常见一两千字，只按楼数分段时一次输出动辄上万字，容易截断、后半段变水。
+// 自定义只按楼数分；单楼超过上限时自成一段，不拆楼。
+const CHUNK_CHARS = { fewer: 12000, balanced: 6000, quality: 3000 };
+// user 楼只作提示，每条最多带这么多字。
+export const CUE_CHARS = 300;
 
 // 只接收约定字段，跨窗口对象也可传入。
 export function normalizeSettings(value = {}) {
@@ -15,11 +20,11 @@ export function normalizeSettings(value = {}) {
     const settings = {
         allFloors: true, start: '', end: '',
         presetId: 'export',
-        chunkMode: 'balanced', chunkFloors: 10, fileName: '', worldInfo: false,
+        chunkMode: 'balanced', chunkFloors: 10, fileName: '', worldInfo: false, userContext: false,
     };
     const labels = {
         allFloors: '全部楼层', start: '起始楼层', end: '结束楼层',
-        presetId: '导出预设', fileName: '文件名', worldInfo: '携带世界书',
+        presetId: '导出预设', fileName: '文件名', worldInfo: '携带世界书', userContext: '带上用户发言',
     };
     for (const [key, label] of Object.entries(labels)) {
         if (!Object.hasOwn(value, key)) continue;
@@ -82,12 +87,30 @@ export function getChunkFloors(value = {}) {
     return settings.chunkMode === 'custom' ? settings.chunkFloors : CHUNK_FLOORS[settings.chunkMode];
 }
 
+export function getChunkChars(value = {}) {
+    const settings = normalizeSettings(value);
+    return settings.chunkMode === 'custom' ? Infinity : CHUNK_CHARS[settings.chunkMode];
+}
+
+// 润色只改 AI 楼；导出预设没勾 AI 消息时给出原因，而不是笼统的“没有内容”。
+export function missingAiReason(value = {}) {
+    const { source } = resolveSettings(value);
+    return source.types?.ai === true ? null
+        : '润色只改 AI 楼层，当前导出预设没有勾选 AI 消息，请换一个预设或在预设里勾选 AI 消息';
+}
+
+function shortCue(text) {
+    const chars = Array.from(text.trim());
+    return chars.length > CUE_CHARS ? `${chars.slice(0, CUE_CHARS).join('')}…` : chars.join('');
+}
+
 // 界面和任务共用段内楼层，保留旧的请求快照返回值。
 export function buildPlan(value = {}, context = globalThis.SillyTavern?.getContext?.(), firstFloor = 0) {
     const { settings, source } = resolveSettings(value);
     const chunkFloors = getChunkFloors(settings);
+    const chunkChars = getChunkChars(settings);
     if (context?.characterId == null || !Array.isArray(context.chat) || !context.chat.length
-        || !Object.values(source.types).some(Boolean)) return { segments: [], floors: [] };
+        || source.types?.ai !== true) return { segments: [], floors: [] };
 
     const last = context.chat.length - 1;
     let start = 0;
@@ -107,7 +130,8 @@ export function buildPlan(value = {}, context = globalThis.SillyTavern?.getConte
     }
     const included = readChat(context, { start: start + 1, end: end + 1 })
         .filter(message => message.floor - 1 >= firstFloor && (source.includeHidden || !message.is_system));
-    let messages = filterMessages(included, source.types);
+    // AI 楼是正文、是润色对象；user 楼默认跳过，打开“带上用户发言”时只作为下一楼的提示。
+    let messages = filterMessages(included, { ai: true, user: settings.userContext });
     for (const message of messages) {
         if (typeof message.mes !== 'string') throw new TypeError(`第 ${message.floor - 1} 楼正文不是文字，无法润色`);
     }
@@ -119,13 +143,20 @@ export function buildPlan(value = {}, context = globalThis.SillyTavern?.getConte
 
     const segments = [];
     const floors = [];
+    let cues = [];
     for (const message of messages) {
+        if (getMessageType(message) === 'user') {
+            if (message.mes.trim()) cues.push(shortCue(message.mes));
+            continue;
+        }
         const images = message.images ?? [];
         if (!message.mes.trim()) continue;
+        const cue = cues.length ? cues.join('\n') : null;
+        cues = [];
         const chars = Array.from(message.mes).length;
         const previous = segments.at(-1);
-        // 只按有效楼层数分段；字数仅用于展示，长楼不提前拆段。
-        if (previous && previous.floors.length < chunkFloors) {
+        // 楼数和字数都没到上限才并进上一段；一楼不拆开。
+        if (previous && previous.floors.length < chunkFloors && previous.chars + 2 + chars <= chunkChars) {
             previous.original += `\n\n${message.mes}`;
             previous.chars += 2 + chars;
             previous.endFloor = message.floor - 1;
@@ -133,15 +164,15 @@ export function buildPlan(value = {}, context = globalThis.SillyTavern?.getConte
             segments.push({
                 index: segments.length, startFloor: message.floor - 1, endFloor: message.floor - 1,
                 chars, original: message.mes, polished: null, status: 'pending', error: null,
-                resumeFloor: null, shortFloors: [], floors: [],
+                resumeFloor: null, shortFloors: [], summary: null, floors: [],
             });
             floors.push([]);
         }
         segments.at(-1).floors.push({
             floor: message.floor - 1, original: message.mes, polished: null,
-            status: 'pending', edited: false, short: false, ...(images.length ? { images } : {}),
+            status: 'pending', edited: false, short: false, ...(images.length ? { images } : {}), ...(cue ? { cue } : {}),
         });
-        floors.at(-1).push({ floor: message.floor - 1, text: message.mes });
+        floors.at(-1).push({ floor: message.floor - 1, text: message.mes, ...(cue ? { cue } : {}) });
     }
     return { segments, floors };
 }

@@ -1,6 +1,6 @@
 import { exportUI } from '../text-export/export-ui.js';
 import { createRecordId } from '../../shared/validation.js';
-import { loadSettings, saveSettings, planSegments, buildPlan, normalizeSettings, resolveSettings } from './segments.js';
+import { loadSettings, saveSettings, planSegments, buildPlan, normalizeSettings, resolveSettings, missingAiReason } from './segments.js';
 import { getContext, createGenerator } from './generate.js';
 import { exportPolish } from './export.js';
 import { applyFloorText, syncSegment, planRedo } from './floors.js';
@@ -245,7 +245,7 @@ async function start(settings) {
     const normalized = normalizeSettings(settings);
     return change(async (entry, context) => {
         const { segments } = buildPlan(normalized, context);
-        if (!segments.length) throw new Error('没有可润色的内容，请检查楼层、消息类型和清洗规则');
+        if (!segments.length) throw new Error(missingAiReason(normalized) ?? '选中的楼层里没有可润色的 AI 楼层，请检查楼层范围和清洗规则');
         const generate = await generatorFor(entry, context);
         const name = context.characters[context.characterId]?.name;
         const next = { settings: normalized, sourcePrefix: sourcePrefix(context), job: {
@@ -288,6 +288,7 @@ async function retrySegment(index) {
         syncSegment(segment);
         segment.status = 'pending';
         segment.error = null;
+        segment.summary = null;
         await replace(entry, next);
         return launch(entry, batchesFor([segment]), generate);
     });
@@ -391,6 +392,7 @@ export const polishUI = Object.freeze({
         if (!value && entry) { await loadEntry(entry); value = getJob(); }
         if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('导出选项必须是对象');
         const { settings, source } = resolveSettings(entry?.record?.settings);
-        return exportPolish(value, { fileName: options.fileName ?? settings.fileName, format: source.format, illustrated: source.illustrated === true });
+        return exportPolish(value, { fileName: options.fileName ?? settings.fileName, format: source.format,
+            illustrated: source.illustrated === true, partial: options.partial === true });
     },
 });
