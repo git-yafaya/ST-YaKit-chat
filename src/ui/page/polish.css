@@ -117,12 +117,16 @@
   background: color-mix(in srgb, var(--text-title) 3%, var(--card-bg));
 }
 .polish-lock .field-note { margin: 0; }
+/* 全部重新润色、清空结果：只在已有结果时出现，跟着锁定说明 */
+.polish-lock-actions { margin-top: 2px; }
 .polish-drawer-footer { flex: 1; }
-.polish-drawer-footer #polish-clear { margin-right: auto; }
 .polish-chunk-custom { margin-top: 10px; }
 /* 分段选择器没有禁用属性：锁住时整块不可操作并变淡 */
 [data-lock-inert][inert] { opacity: 0.45; }
-#polish-preset, #polish-style { width: 200px; max-width: 60%; }
+#polish-preset, #polish-style,
+#polish-api, #polish-rules, #polish-jailbreak { width: 200px; max-width: 60%; }
+/* 润色助手：三个下拉框挨着放 */
+.polish-sub-row { margin-top: 10px; }
 .polish-style-row { margin-top: 16px; }
 .polish-world-info { margin-top: 16px; }
 /* 预设内容摘要紧跟下拉框，下面再接说明小字 */
@@ -161,7 +165,8 @@
   .polish-floor-editor yakit-button { --btn-height: 34px; --btn-pad: 14px; --btn-font: 13px; }
   .polish-new { flex-wrap: wrap; }
   .polish-new yakit-button { --btn-height: 34px; --btn-pad: 14px; --btn-font: 13px; }
-  #polish-preset, #polish-style { width: auto; flex: 1; max-width: none; --select-height: 34px; --select-font: 13px; }
+  #polish-preset, #polish-style,
+  #polish-api, #polish-rules, #polish-jailbreak { width: auto; flex: 1; max-width: none; --select-height: 34px; --select-font: 13px; }
   .setting-field + .polish-preset-summary { text-align: left; }
   .polish-ref-block yakit-button, .polish-ref-head yakit-button { --btn-height: 34px; --btn-pad: 14px; --btn-font: 13px; }
 }

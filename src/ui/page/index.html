@@ -104,7 +104,7 @@
         <div class="polish-list" id="polish-list"></div>
       </yakit-card>
 
-      <!-- 底部操作条：进度 + 开始 / 停止 + 导出 -->
+      <!-- 底部操作条：进度 + 停止（进行中才有）+ 开始 / 继续 + 导出；主按钮一次只做一件事 -->
       <div class="export-bar polish-bar">
         <div class="polish-progress">
           <span class="polish-progress-text" id="polish-progress-text"></span>
@@ -114,6 +114,7 @@
         </div>
         <div class="btn-row polish-actions">
           <yakit-button id="polish-select-clear" variant="ghost" hidden>取消选择</yakit-button>
+          <yakit-button id="polish-stop" icon="../icons/close.svg" hidden>停止</yakit-button>
           <yakit-button id="polish-run" variant="primary" icon="../icons/sparkle.svg" disabled>开始润色</yakit-button>
           <yakit-button id="polish-export" icon="../icons/ouput.svg" disabled>导出</yakit-button>
         </div>
@@ -468,9 +469,31 @@
 
   <!-- 润色：润色设置抽屉 -->
   <yakit-drawer id="polish-drawer" title="润色设置" side="left">
+    <!-- 已有结果时：说明锁住了什么，整体重来和清空都放这里 -->
     <div class="polish-lock" id="polish-lock" hidden>
       <p class="field-note" id="polish-lock-note"></p>
+      <div class="btn-row polish-lock-actions" id="polish-lock-actions">
+        <yakit-button id="polish-redo-all" size="sm" icon="../icons/sparkle.svg">全部重新润色</yakit-button>
+        <yakit-button id="polish-clear" size="sm" icon="../icons/trash.svg">清空结果</yakit-button>
+      </div>
     </div>
+
+    <section class="drawer-section polish-assistant" id="polish-assistant">
+      <h3>润色助手</h3>
+      <div class="setting-field">
+        <span class="setting-label">接口</span>
+        <yakit-select id="polish-api" size="sm" aria-label="润色用哪个接口"></yakit-select>
+      </div>
+      <div class="setting-field polish-sub-row">
+        <span class="setting-label">提示词</span>
+        <yakit-select id="polish-rules" size="sm" aria-label="润色用哪条提示词"></yakit-select>
+      </div>
+      <div class="setting-field polish-sub-row">
+        <span class="setting-label">破限词</span>
+        <yakit-select id="polish-jailbreak" size="sm" aria-label="润色用哪条破限词"></yakit-select>
+      </div>
+      <p class="field-note" id="polish-assistant-note">和设置页「助手」里的润色助手是同一份，改了马上生效。<br>温度等参数、新建接口和提示词到设置页里调。</p>
+    </section>
 
     <section class="drawer-section">
       <div class="setting-field">
@@ -478,13 +501,15 @@
         <yakit-select id="polish-preset" size="sm" aria-label="用哪套导出预设" data-lock></yakit-select>
       </div>
       <p class="field-note polish-preset-summary" id="polish-preset-summary"></p>
-      <p class="field-note">消息类型、正则规则和导出格式都用这套预设。<br>润色导出只包含正文，不加类别标注。</p>
+      <p class="field-note">正则规则和导出格式用这套预设，润色只改其中的 AI 楼。<br>预设里要勾着 AI 消息；润色导出只包含正文，不加类别标注。</p>
       <div class="setting-field polish-style-row">
         <span class="setting-label">文风</span>
         <yakit-select id="polish-style" size="sm" aria-label="用哪套文风"></yakit-select>
       </div>
-      <p class="field-note">文风预设在预设页管理。<br>换文风不影响已有结果，之后的润色按新文风。</p>
+      <p class="field-note">所有聊天共用这一个文风，和预设页选的是同一个。<br>换文风不影响已有结果，之后的润色按新文风。</p>
       <yakit-switch id="polish-world-info" class="polish-world-info" label="携带世界书"></yakit-switch>
+      <yakit-switch id="polish-user-context" class="polish-world-info" label="带上用户发言" data-lock></yakit-switch>
+      <p class="field-note">把你每次发的话作为提示带给 AI，帮它理解剧情走向，不会写进结果。<br>一般不用开；你常在发言里交代剧情时再打开。</p>
     </section>
 
     <section class="drawer-section polish-task">
@@ -528,7 +553,7 @@
           <span class="request-unit">层</span>
         </div>
       </div>
-      <p class="field-note">按次计费选省次数，按量计费选重质量。<br>一次楼层越多越容易被截断，截断后会自动接着写。</p>
+      <p class="field-note">每次最多 20 / 10 / 5 层、约 12000 / 6000 / 3000 字，先到哪个就在哪分段。<br>按次计费选省次数，按量计费选重质量；自定义只按层数分。</p>
       <div class="notice" id="polish-chunk-error" role="alert" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
         <span></span>
@@ -541,7 +566,6 @@
     </section>
 
     <div slot="footer" class="btn-row polish-drawer-footer">
-      <yakit-button id="polish-clear" variant="ghost">重置</yakit-button>
       <yakit-button id="polish-drawer-done" variant="primary">完成</yakit-button>
     </div>
   </yakit-drawer>

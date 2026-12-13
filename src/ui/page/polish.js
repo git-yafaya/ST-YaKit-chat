@@ -2,8 +2,9 @@
  * 「润色」页（只管界面，分段、请求 AI、导出都交给业务层）
  *
  * 布局（主次分明）：
- *   润色结果（主要内容：按段显示原文 / 润色后）→ 底部操作条（进度 + 开始 / 停止 + 导出）
- *   楼层范围、消息类型、清洗、每段字数、导出格式、文件名收在「润色设置」侧边抽屉里
+ *   润色结果（主要内容：按段显示原文 / 润色后）→ 底部操作条（进度 + 停止 + 开始 / 继续 + 导出）
+ *   主按钮一次只做一件事；停止单独一个按钮，只在进行中出现；全部重新润色、清空结果收在抽屉最上面
+ *   润色助手（接口 / 提示词 / 破限词）、导出预设、文风、本次任务、楼层范围、每次发送、文件名收在「润色设置」侧边抽屉里
  *
  * ───────── 界面需要的业务接口（YaKitChat.polishUI，界面通过 parent.YaKitChat 调用）─────────
  *
@@ -12,12 +13,13 @@
  *     allFloors: boolean,            润色全部楼层
  *     start: string, end: string,    起止楼层（allFloors 为 false 时有效，可能为空字符串）
  *     presetId: 'export' | 预设 id,  用哪套设置：'export' = 文本导出页当前设置；预设 id = 这套预设
- *                                    消息类型、匹配方式、正则规则、导出格式都取自它；「带类别标注 / 仅正文」不生效，润色导出只含正文
+ *                                    匹配方式、正则规则、导出格式都取自它；润色只改 AI 楼，预设要勾 AI 消息；「带类别标注 / 仅正文」不生效，润色导出只含正文
  *                                    包含隐藏的楼层始终跟随文本导出页当前设置（预设里不存这一项）
- *     chunkMode: 'fewer' | 'balanced' | 'quality' | 'custom',  每次发送：省次数 20 层 / 均衡 10 层 / 重质量 5 层 / 自定义，按楼层分，一层楼不拆开
+ *     chunkMode: 'fewer' | 'balanced' | 'quality' | 'custom',  每次发送：省次数 20 层 12000 字 / 均衡 10 层 6000 字 / 重质量 5 层 3000 字（先到哪个就在哪分）/ 自定义只按层数，一层楼不拆开
  *     chunkFloors: number,           自定义时每次发送几层楼（用户自己填的正整数）
  *     fileName: string,              文件名，空字符串表示用默认名
  *     worldInfo: boolean,            携带世界书：按每次要润色的楼层扫描酒馆世界书，把激活的条目一起发送；不锁定，下次开始、继续或重做时生效
+ *     userContext: boolean,          带上用户发言：用户楼作为下一个 AI 楼前面的提示发送，不润色、不输出；会改变分段内容，有结果时锁住
  *   }
  *
  * segment 的形状：
@@ -64,11 +66,14 @@
  * 15. polishUI.redoFloors(floors) → job            只重新润色选中的楼层：连着的楼层一组，每组带前后楼衔接，
  *       尽量合成一次请求，超过每次发送字数才拆开；覆盖手动修改；任务不在进行时
  * 16. polishUI.appendNew() → job                   润色聊天里新增的楼层，接在已有结果后面（不先试第 1 段）
- * 12. polishUI.exportFile({ fileName }) → { count }  导出格式取自所选预设（导出时的最新值）；   按段落顺序导出润色后的文字（含手动修改）；还有没完成的段时 reject
+ * 12. polishUI.exportFile({ fileName, partial }) → { count, skipped }  导出格式取自所选预设（导出时的最新值）；按楼层顺序导出润色后的文字（含手动修改）；
+ *       还有没完成的段时 reject，partial: true 时只导出已完成的楼，count 是导出的楼数，skipped 是略过的楼数
  *
  * 函数失败时 reject Error，message 是给用户看的中文原因，界面直接显示。
  * 导出预设下拉框用 presets.list()，导出页当前设置用 window.YaKitExportPage.getState()；
  * 文风下拉框用 styles.list() / getActiveId() / activate()（和预设页的文风预设是同一个选择，不锁定，只影响之后的请求）。
+ * 润色助手的三个下拉框用 apiUI.listProfiles / getActiveProfileId / listPrompts / getActivePromptId / getAssistant / setAssistant，
+ * 和设置页「助手」是同一份设置。
  * 接口没提供时，界面显示「润色还没接入」，不报错。
  */
 (() => {
@@ -93,6 +98,7 @@
     chunkFloors: 10,
     fileName: '',
     worldInfo: false,
+    userContext: false,
   };
 
   function loadState() {
@@ -120,9 +126,10 @@
   const presetName = () => (state.presetId === 'export'
     ? '导出页当前设置'
     : presetList.find((preset) => preset.id === state.presetId)?.name || '导出页当前设置');
-  const anyType = () => {
+  // 润色只改 AI 楼：预设没勾 AI 消息就没法润色
+  const hasAi = () => {
     const types = presetContent()?.types;
-    return !types || TYPE_KEYS.some((key) => types[key]);
+    return !types || types.ai === true;
   };
   const hasJob = () => Boolean(job);
   const running = () => job?.status === 'running';
@@ -435,7 +442,7 @@
     if (!job) {
       let empty = '';
       if (info.status !== 'ok') empty = '先在酒馆里打开一个聊天';
-      else if (!anyType()) empty = '所选预设没有勾选消息类型';
+      else if (!hasAi()) empty = '所选预设没有勾选 AI 消息，润色只改 AI 楼，请在润色设置里换一套预设';
       else if (planError) empty = planError;
       else if (planLoading && !plan.length) empty = '正在分段…';
       else if (!plan.length) empty = '（没有可润色的内容）';
@@ -485,6 +492,7 @@
 
   function renderBar() {
     const run = $('polish-run');
+    const stop = $('polish-stop');
     const exportButton = $('polish-export');
     const text = $('polish-progress-text');
     const track = $('polish-progress-track');
@@ -492,19 +500,22 @@
     const done = segments.filter((segment) => segment.status === 'done').length;
     const failed = segments.filter((segment) => segment.status === 'failed').length;
     const allDone = hasJob() && segments.length > 0 && done === segments.length;
+    const doneFloors = allFloors().filter((item) => item.status === 'done').length;
 
-    run.setAttribute('icon', '../icons/sparkle.svg');
     const primary = (button, on) => (on ? button.setAttribute('variant', 'primary') : button.removeAttribute('variant'));
+    stop.hidden = !running();
+    run.hidden = false;
+    exportButton.hidden = false;
 
     // 选中了楼层：操作条换成「取消选择」+「重新润色选中的楼层」
     const selecting = selected.size > 0 && canTouch();
     $('polish-select-clear').hidden = !selecting;
-    exportButton.hidden = selecting;
     if (selecting) {
       let requests = null;
       try { requests = service().estimateRedo?.([...selected].sort((a, b) => a - b)); } catch { requests = null; }
       text.textContent = `已选 ${selected.size} 层楼${Number.isFinite(requests) ? ` · 约 ${requests} 次请求` : ''}`;
       track.hidden = true;
+      exportButton.hidden = true;
       run.textContent = '重新润色选中的楼层';
       run.removeAttribute('disabled');
       primary(run, true);
@@ -512,7 +523,7 @@
     }
 
     if (!job) {
-      const canStart = ready() && chatInfo().status === 'ok' && anyType() && plan.length > 0 && !planError;
+      const canStart = ready() && chatInfo().status === 'ok' && hasAi() && plan.length > 0 && !planError;
       run.textContent = '开始润色';
       run.toggleAttribute('disabled', !canStart);
       primary(run, true);
@@ -530,6 +541,10 @@
     track.setAttribute('aria-valuenow', String(percent));
 
     const failedText = failed ? ` · 失败 ${failed} 段` : '';
+    // 导出：全部完成时是主按钮；有部分完成时是普通按钮，点了先确认只导出已完成的楼
+    exportButton.toggleAttribute('disabled', running() || !doneFloors);
+    primary(exportButton, allDone && !running());
+
     if (running()) {
       const current = segments.find((segment) => segment.status === 'running');
       const wait = waitSeconds();
@@ -538,28 +553,22 @@
       text.textContent = redoing && !wait
         ? `正在重新润色 ${redoing} 层楼`
         : `${doing}已完成 ${done} / ${segments.length} 段${failedText}`;
-      run.textContent = '停止';
-      run.setAttribute('icon', '../icons/close.svg');
-      run.removeAttribute('disabled');
-      primary(run, false);
-    } else if (allDone) {
-      text.textContent = `已完成 ${done} / ${segments.length} 段`;
-      run.textContent = '全部重新润色';
-      run.removeAttribute('disabled');
-      primary(run, false);
-    } else if (job.status === 'review') {
-      text.textContent = `第 1 段已润色好，看过效果再继续 · 还剩 ${segments.length - done} 段`;
-      run.textContent = '继续润色';
-      run.removeAttribute('disabled');
-      primary(run, true);
-    } else {
-      text.textContent = `${job.status === 'stopped' ? '已停止 · ' : ''}已完成 ${done} / ${segments.length} 段${failedText}`;
-      run.textContent = '继续润色';
-      run.removeAttribute('disabled');
-      primary(run, true);
+      // 进行中只留停止，主按钮不换成别的意思
+      run.hidden = true;
+      return;
     }
-    primary(exportButton, allDone && !running());
-    exportButton.toggleAttribute('disabled', !allDone || running());
+    if (allDone) {
+      text.textContent = `已完成 ${done} / ${segments.length} 段，可以导出了`;
+      // 全部完成后主按钮没有事可做，整体重来在润色设置里
+      run.hidden = true;
+      return;
+    }
+    text.textContent = job.status === 'review'
+      ? `第 1 段已润色好，看过效果再继续 · 还剩 ${segments.length - done} 段`
+      : `${job.status === 'stopped' ? '已停止 · ' : ''}已完成 ${done} / ${segments.length} 段${failedText}`;
+    run.textContent = '继续润色';
+    run.toggleAttribute('disabled', job.isCurrentChat === false);
+    primary(run, true);
   }
 
   // 限速等待倒计时：每秒刷新一次进度小字
@@ -676,9 +685,10 @@
     document.querySelectorAll('#polish-drawer [data-lock-inert]').forEach((control) => control.toggleAttribute('inert', locked));
     $('polish-lock').hidden = !locked;
     $('polish-lock-note').innerHTML = running()
-      ? '正在润色，只能改文件名。<br>停止后才能重置。'
-      : '已有润色结果，只能改文件名、文风和本次任务。<br>要按新设置润色，先点「重置」。';
+      ? '正在润色，楼层范围、每次发送和导出预设先不能改。<br>停止后可以全部重新润色或清空结果。'
+      : '已有润色结果，楼层范围、每次发送、导出预设和带上用户发言先不能改。<br>想按新设置重来，先清空结果。';
     $('polish-clear').toggleAttribute('disabled', running());
+    $('polish-redo-all').toggleAttribute('disabled', running() || job?.isCurrentChat === false);
   }
 
   function syncControls() {
@@ -691,6 +701,7 @@
     $('polish-chunk').value = String(state.chunkFloors ?? '');
     $('polish-file-name').value = state.fileName;
     $('polish-world-info').checked = state.worldInfo === true;
+    $('polish-user-context').checked = state.userContext === true;
     renderPresetSelect();
   }
 
@@ -762,22 +773,29 @@
       save();
     });
 
+    // 带上用户发言会改变发给 AI 的内容，重新分段预览
+    $('polish-user-context').addEventListener('change', (event) => {
+      state.userContext = event.detail.checked;
+      changed();
+    });
+
     $('polish-settings').addEventListener('click', () => {
       renderPresetSelect();
       loadStyles();
+      loadAssistant();
       renderLock();
       $('polish-drawer').show();
     });
     $('polish-drawer-done').addEventListener('click', () => $('polish-drawer').close());
 
     $('polish-clear').addEventListener('click', async () => {
-      const done = (job?.segments || []).filter((segment) => segment.status === 'done').length;
+      const floors = allFloors().filter((item) => item.status === 'done').length;
       const ok = await YaKitModal.confirm({
-        title: '重置润色？',
-        message: done
-          ? `已经润色好的 ${done} 段会连同保存的结果一起删除，不能找回。本次任务的补充要求和参考材料也会清空。`
-          : '清空后按新设置重新分段。本次任务的补充要求和参考材料也会清空。',
-        confirmText: '重置',
+        title: '清空润色结果？',
+        message: floors
+          ? `已经润色好的 ${floors} 层楼会连同保存在酒馆里的结果一起删除，手动改过的也会删掉，不能找回。本次任务的补充要求和参考材料也会清空。`
+          : '清空后可以按新设置重新分段。本次任务的补充要求和参考材料也会清空。',
+        confirmText: '清空结果',
       });
       if (!ok) return;
       try {
@@ -786,12 +804,91 @@
         renderAll();
         notifyTask(true);
         schedulePlan(0);
-        YaKitToast.show('已重置润色', 'success');
+        YaKitToast.show('已清空润色结果', 'success');
       } catch (error) {
         YaKitToast.show(error?.message || '清空失败', 'danger');
       }
     });
+
+    // 全部重新润色：按现在的设置重新分段，替换已有结果（和开始润色一样先润色第 1 段）
+    $('polish-redo-all').addEventListener('click', async () => {
+      const button = $('polish-redo-all');
+      if (!ready() || !hasJob() || running()) return;
+      const edited = allFloors().filter((item) => item.edited).length;
+      const ok = await YaKitModal.confirm({
+        title: '全部重新润色？',
+        message: `已有结果会被替换${edited ? `，其中 ${edited} 层手动改过的也会被覆盖` : ''}，所有段都要重新请求，会再消耗额度。先润色第 1 段给你看效果。`,
+        confirmText: '全部重新润色',
+      });
+      if (!ok) return;
+      // 先收起抽屉，让进度条和第 1 段的结果露出来
+      $('polish-drawer').close();
+      await call(button, () => service().start(structuredClone(state)), '开始润色失败');
+      view = 'polished';
+      $('polish-view').value = view;
+      renderAll();
+    });
   }
+
+  /* ---------- 润色助手：和设置页「助手」共用同一份 ---------- */
+
+  const apiService = () => parent.YaKitChat?.apiUI;
+  const ASSISTANT_METHODS = ['listProfiles', 'getActiveProfileId', 'listPrompts', 'getActivePromptId', 'getAssistant', 'setAssistant'];
+  let assistantToken = 0;
+
+  async function loadAssistant() {
+    const api = apiService();
+    const section = $('polish-assistant');
+    section.hidden = !ASSISTANT_METHODS.every((name) => typeof api?.[name] === 'function');
+    if (section.hidden) return;
+    const token = ++assistantToken;
+    let data;
+    try {
+      const [profiles, activeProfile, current, jailbreaks, jailbreakActive, rules, rulesActive] = await Promise.all([
+        api.listProfiles(), api.getActiveProfileId(), api.getAssistant('polish'),
+        api.listPrompts('jailbreak'), api.getActivePromptId('jailbreak'),
+        api.listPrompts('polish'), api.getActivePromptId('polish'),
+      ]);
+      data = { profiles: profiles || [], activeProfile, current: current || {}, jailbreaks: jailbreaks || [], jailbreakActive, rules: rules || [], rulesActive };
+    } catch (error) {
+      YaKitErrorLog.warn('读取润色助手失败', error);
+      return;
+    }
+    if (token !== assistantToken) return;
+    const nameOf = (items, id, fallback) => items.find((item) => item.id === id)?.name || fallback;
+    const fill = (select, list, value) => {
+      select.replaceChildren(...list.map(([optionValue, label]) => new Option(label, optionValue)));
+      // 找不到的 id（比如刚被删掉）按跟随使用中显示
+      select.value = list.some(([optionValue]) => optionValue === value) ? value : 'follow';
+    };
+    fill($('polish-api'), [
+      ['follow', `跟随使用中（${nameOf(data.profiles, data.activeProfile, '主 API')}）`],
+      ['main', '主 API（跟随ST）'],
+      ...data.profiles.map((item) => [item.id, item.name]),
+    ], data.current.profile);
+    fill($('polish-rules'), [
+      ['follow', `跟随使用中（${nameOf(data.rules, data.rulesActive, '没选')}）`],
+      ...data.rules.map((item) => [item.id, item.name]),
+    ], data.current.rules);
+    fill($('polish-jailbreak'), [
+      ['follow', `跟随使用中（${nameOf(data.jailbreaks, data.jailbreakActive, '没选')}）`],
+      ['none', '不使用'],
+      ...data.jailbreaks.map((item) => [item.id, item.name]),
+    ], data.current.jailbreak);
+  }
+
+  [['polish-api', 'profile'], ['polish-rules', 'rules'], ['polish-jailbreak', 'jailbreak']].forEach(([id, field]) => {
+    $(id).addEventListener('change', async (event) => {
+      try {
+        await apiService().setAssistant('polish', { [field]: event.detail.value });
+        YaKitToast.show('已保存润色助手', 'success');
+      } catch (error) {
+        YaKitToast.show(error?.message || '保存润色助手失败', 'danger');
+      }
+      loadAssistant();
+      renderContext();
+    });
+  });
 
   /* ---------- 分段预览（还没开始润色时） ---------- */
 
@@ -806,7 +903,7 @@
     if (hasJob() || !ready()) return;
     const token = ++planToken;
     $('polish-chunk-error').hidden = true;
-    if (chatInfo().status !== 'ok' || !anyType()) {
+    if (chatInfo().status !== 'ok' || !hasAi()) {
       plan = [];
       planError = '';
       renderAll();
@@ -868,11 +965,7 @@
       await call(button, () => service().redoFloors(floors), '重新润色失败');
       return;
     }
-    if (running()) {
-      await call(button, () => service().stop(), '停止失败');
-      YaKitToast.show('已停止润色', 'success');
-      return;
-    }
+    if (running()) return;
     if (!job) {
       await call(button, () => service().start(structuredClone(state)), '开始润色失败');
       view = 'polished';
@@ -880,18 +973,22 @@
       renderAll();
       return;
     }
-    const segments = job.segments || [];
-    if (segments.length && segments.every((segment) => segment.status === 'done')) {
-      const ok = await YaKitModal.confirm({
-        title: '全部重新润色？',
-        message: `${segments.length} 段都会重新发给润色助手，已有结果会被替换，会再消耗额度。`,
-        confirmText: '重新润色',
-      });
-      if (!ok) return;
-      await call(button, () => service().start(structuredClone(state)), '开始润色失败');
-      return;
-    }
     await call(button, () => service().resume(), '继续润色失败');
+  });
+
+  $('polish-stop').addEventListener('click', async () => {
+    const button = $('polish-stop');
+    if (!ready() || !running() || button.hasAttribute('loading')) return;
+    button.setAttribute('loading', '');
+    try {
+      await service().stop();
+      YaKitToast.show('已停止润色，写完整的楼层都保留了', 'success');
+    } catch (error) {
+      YaKitToast.show(error?.message || '停止失败', 'danger');
+    } finally {
+      button.removeAttribute('loading');
+      renderAll();
+    }
   });
 
   async function retrySegment(index, button) {
@@ -924,10 +1021,21 @@
   $('polish-export').addEventListener('click', async () => {
     const button = $('polish-export');
     if (!ready() || button.hasAttribute('disabled')) return;
+    const floors = allFloors();
+    const doneFloors = floors.filter((item) => item.status === 'done').length;
+    const partial = doneFloors < floors.length;
+    if (partial) {
+      const ok = await YaKitModal.confirm({
+        title: '只导出已完成的部分？',
+        message: `还有 ${floors.length - doneFloors} 层楼没润色，这次只导出已润色好的 ${doneFloors} 层楼，没润色的直接略过。`,
+        confirmText: '导出已完成的',
+      });
+      if (!ok) return;
+    }
     button.setAttribute('loading', '');
     try {
-      const result = await service().exportFile({ fileName: state.fileName });
-      YaKitToast.show(Number.isFinite(result?.count) ? `已导出 ${result.count} 段润色结果` : '已导出', 'success');
+      const result = await service().exportFile({ fileName: state.fileName, partial });
+      YaKitToast.show(Number.isFinite(result?.count) ? `已导出 ${result.count} 层楼的润色结果` : '已导出', 'success');
     } catch (error) {
       YaKitToast.show(error?.message || '导出失败', 'danger');
     } finally {
