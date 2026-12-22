@@ -1,5 +1,5 @@
 /**
- * 「预设」页的导出预设 + 导出页底部的预设下拉框（只管界面，数据、文件读写都交给业务层；文风预设见 style-preset.js）
+ * 「预设」页的导出预设 + 导出页底部的预设下拉框 + 设置页的「备份与恢复」（只管界面，数据、文件读写都交给业务层；文风见 style-preset.js）
  *
  * 一套预设保存导出页的：消息类型、导出格式、带类别标注 / 仅正文、匹配方式、正则规则；
  * 楼层范围和文件名不进预设。
@@ -27,7 +27,11 @@
  * 13. presets.suggestName() → string         当前聊天角色卡的名字；没有聊天时返回空字符串
  *
  * 界面负责：「已修改」比对、确认框、选文件、uiPrefs（主题、导航栏位置、主题切换方式）的读取和应用。
- * 没提供 presets 时，预设页显示「预设还没接入」，导出页不显示预设下拉框。
+ * 没提供 presets 时，预设页显示「导出预设还没接入」，导出页不显示预设下拉框，设置页不显示「备份与恢复」。
+ *
+ * 和其他脚本之间的 window 事件：
+ *   收 yakit-preset-create  导出页要「把当前导出设置存为预设」，弹窗输入名字，在当前页完成
+ *   发 yakit-restore        从备份恢复完成，提示词列表（api.js）要重新读取；文风另发 yakit-style-change
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -48,7 +52,7 @@
   const active = () => (activeIds.length === 1 ? presets.find((preset) => preset.id === activeIds[0]) : null) || null;
   const stacked = () => activeIds.length > 1;
 
-  // 预设只关心这六项
+  // 预设只关心这些项
   function pickContent(settings = {}) {
     return {
       types: { ai: Boolean(settings.types?.ai), user: Boolean(settings.types?.user) },
@@ -67,13 +71,33 @@
     };
   }
 
-  const sameContent = (a, b) => JSON.stringify(pickContent(a)) === JSON.stringify(pickContent(b));
+  // mode 只是导出页正在看哪一组规则，三组始终同时生效，不算改动
+  const contentKey = (settings) => JSON.stringify({ ...pickContent(settings), mode: undefined });
+  const sameContent = (a, b) => contentKey(a) === contentKey(b);
+
+  // 叠加时规则只读，能改的只有这些单选项，它们都取列表里最靠后的那一套
+  const sameOptions = (a, b) => ['types', 'format', 'labels', 'illustrated', 'stripComments', 'commentText']
+    .every((key) => JSON.stringify(pickContent(a)[key]) === JSON.stringify(pickContent(b)[key]));
 
   // 当前导出设置和正在用的预设对不上
   function isModified() {
     const current = active();
     const state = exportPage()?.getState();
     return Boolean(current && state && !sameContent(state, current.content));
+  }
+
+  // 换预设会盖掉哪些还没保存的改动：返回给用户看的说明，没有就是空字符串
+  function unsavedNote() {
+    const state = exportPage()?.getState();
+    if (!state || presets.some((preset) => sameContent(state, preset.content))) return '';
+    if (stacked()) {
+      const last = presets.findLast((preset) => activeIds.includes(preset.id));
+      return sameOptions(state, last.content) ? '' : '导出设置有改动，还没存为预设';
+    }
+    if (active()) return `当前改动还没保存到「${active().name}」`;
+    // 没用预设时，只有写过规则才值得提醒；格式这类选项随手就能改回来
+    const { rules, keepRules, replaceRules } = pickContent(state);
+    return rules.length + keepRules.length + replaceRules.length ? '当前规则还没存为预设' : '';
   }
 
   function summarize(content = {}) {
@@ -131,14 +155,12 @@
     const list = $('preset-list');
     const empty = $('preset-empty');
     $('preset-actions').hidden = !available;
-    document.querySelector('.backup-actions').hidden = !available;
+    $('set-backup').hidden = !available;
 
     if (!available || !presets.length) {
       list.replaceChildren();
       empty.hidden = false;
-      empty.innerHTML = available
-        ? '还没有导出预设。<br>点「存为新预设」，把导出页现在的设置存下来。'
-        : '导出预设还没接入';
+      empty.textContent = available ? '还没有导出预设' : '导出预设还没接入';
       return;
     }
     empty.hidden = true;
@@ -180,11 +202,15 @@
     if (wrap.hidden) return;
     select.replaceChildren(...presets.map((preset) => new Option(preset.name, preset.id)));
     select.values = activeIds;
-    // 叠加时规则是拼出来的，存不回某一套，只能存成新的一套
+    renderSaveButton();
+    exportPage()?.setStacked?.(activeIds.length);
+  }
+
+  // 叠加时规则是拼出来的，存不回某一套，只能存成新的一套
+  function renderSaveButton() {
     const save = $('export-preset-save');
     save.textContent = stacked() ? '存为新预设' : '更新预设';
-    save.toggleAttribute('disabled', stacked() ? false : !isModified());
-    exportPage()?.setStacked?.(activeIds.length);
+    save.toggleAttribute('disabled', !stacked() && !isModified());
   }
 
   // 导出页改了设置：只刷新「已修改」相关的显示
@@ -192,7 +218,7 @@
     if (!service()) return;
     // 预设页没打开时不用重画列表，切过去时会重新读取
     if (!document.querySelector('[data-page="preset"]').hidden) renderList();
-    $('export-preset-save').toggleAttribute('disabled', !isModified());
+    renderSaveButton();
   }
 
   /* ---------- 操作 ---------- */
@@ -207,13 +233,13 @@
     if (busy) return;
     const next = presets.filter((preset) => ids.includes(preset.id)).map((preset) => preset.id);
     if (next.join() === activeIds.join()) return;
-    const current = active();
-    // 只有换到别的预设才会覆盖当前设置；改成不使用预设时设置原样留着，不用确认
-    if (next.length && current && !next.includes(current.id) && isModified()) {
+    // 换一套和叠加一套都会用预设内容覆盖当前设置；改成不使用预设时设置原样留着，不用确认
+    const note = next.length ? unsavedNote() : '';
+    if (note) {
       const ok = await YaKitModal.confirm({
-        title: '换预设？',
-        message: `当前改动还没保存到「${current.name}」，换掉后会丢失。`,
-        confirmText: '换',
+        title: next.length > 1 ? '叠加预设？' : '换预设？',
+        message: `${note}，继续后会丢失。`,
+        confirmText: '继续',
       });
       if (!ok) return renderExportSelect();
     }
@@ -276,7 +302,7 @@
       suggested = (await service().suggestName?.()) || '';
     } catch {}
     const name = await YaKitModal.prompt({
-      title: '存为新预设',
+      title: '把当前导出设置存为预设',
       label: '预设名字',
       value: String(suggested).slice(0, NAME_MAX) || '新预设',
       placeholder: '给预设起个名字',
@@ -357,7 +383,7 @@
     await load();
   }
 
-  /* ---------- 导入、备份 ---------- */
+  /* ---------- 导入，以及设置页的「备份与恢复」 ---------- */
 
   const PREF_KEYS = { theme: 'yakit-theme', nav: 'yakit-nav', themeSwitch: 'yakit-theme-switch' };
 
@@ -421,7 +447,7 @@
     if (fileAction === 'restore') {
       const ok = await YaKitModal.confirm({
         title: '从备份恢复？',
-        message: '会覆盖现有的全部预设和导出设置，不能撤销。',
+        message: '现有的导出预设、导出设置、文风、提示词和界面设置会换成备份里的内容，不能撤销。旧备份里没有的部分保持不变，API 配置、密钥、助手和请求参数不受影响。',
         confirmText: '恢复',
       });
       if (!ok) return;
@@ -431,8 +457,10 @@
           const settings = parent.YaKitChat?.exportUI?.loadSettings?.();
           if (settings) exportPage()?.replaceState(settings);
           applyUiPrefs(result?.uiPrefs);
-          const count = Number(result?.presetCount);
-          YaKitToast.show(Number.isFinite(count) ? `已恢复 ${count} 套预设` : '已从备份恢复', 'success');
+          // 文风和提示词也换了，通知各自的列表重新读取
+          window.dispatchEvent(new CustomEvent('yakit-style-change'));
+          window.dispatchEvent(new CustomEvent('yakit-restore'));
+          YaKitToast.show('已从备份恢复', 'success');
         } catch (error) {
           showError(error, '恢复备份失败');
         }
@@ -466,6 +494,7 @@
     : saveActive(event.currentTarget)));
 
   window.addEventListener('yakit-export-change', refreshModified);
+  window.addEventListener('yakit-preset-create', () => { if (service()) createPreset(); });
   window.addEventListener('yakit-tab', (event) => {
     if (event.detail.tab === 'preset') load();
   });

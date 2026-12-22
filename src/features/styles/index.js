@@ -15,13 +15,13 @@ const changed = value => {
 // 备份与单套导入共用正文及名称校验，旧元数据不写入新文件。
 export function normalizeStyles(value) {
     if (!value || !Array.isArray(value.items) || !(value.activeId === null || typeof value.activeId === 'string')) {
-        throw new Error('文风预设格式不正确');
+        throw new Error('文风格式不正确');
     }
     const items = [];
     for (const item of value.items) {
         if (!item || typeof item.id !== 'string' || !item.id.trim() || items.some(other => other.id === item.id)
             || validateRecordName(item.name, items, undefined, '已有同名文风').length
-            || typeof item.text !== 'string' || !item.text.trim()) throw new Error('文风预设内容不正确');
+            || typeof item.text !== 'string' || !item.text.trim()) throw new Error('文风内容不正确');
         items.push(publicStyle(item));
     }
     if (value.activeId !== null && !items.some(item => item.id === value.activeId)) throw new Error('使用中的文风不存在');
@@ -37,7 +37,7 @@ const operations = {
     remove: id => changed(prompts.removePrompt('style', id)),
     async exportStyle(id) {
         const style = list().find(item => item.id === id);
-        if (!style) throw new Error('文风预设不存在');
+        if (!style) throw new Error('这条文风已不存在，请重新选择');
         const { download } = await import('/scripts/utils.js');
         const filename = `${style.name.replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f]/g, '_')}.yakit-style.json`;
         download(JSON.stringify({ type: 'ST-YaKit-chat/style', schemaVersion: 1, name: style.name, text: style.text }, null, 2), filename, 'application/json;charset=utf-8');
@@ -49,7 +49,7 @@ const operations = {
             value = JSON.parse(text.replace(/^\uFEFF/, ''));
             if (value?.type !== 'ST-YaKit-chat/style' || value.schemaVersion !== 1) throw new Error();
             normalizeStyles({ items: [{ id: 'import', name: value.name, text: value.text }], activeId: null });
-        } catch { throw new Error('这不是纪实的文风预设文件'); }
+        } catch { throw new Error('这不是纪实的文风文件'); }
         const names = new Set(list().map(item => item.name.toLowerCase()));
         const base = value.name.trim();
         let name = base;
@@ -64,7 +64,7 @@ const operations = {
 // 同步查询保持同步，下载和保存异常统一给出中文原因。
 function report(error) {
     if (/[\u3400-\u9fff]/u.test(error?.message ?? '')) throw error;
-    throw new Error('文风预设操作失败，请稍后重试', { cause: error });
+    throw new Error('文风操作失败，请稍后重试', { cause: error });
 }
 export const styles = Object.freeze(Object.fromEntries(Object.entries(operations).map(([name, operation]) =>
     [name, (...args) => {

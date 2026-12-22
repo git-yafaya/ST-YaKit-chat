@@ -13,7 +13,7 @@ const promptDefaults = {
 };
 
 function assertKind(kind) {
-    if (!kinds.includes(kind)) throw new Error('请选择正则助手或润色助手');
+    if (!kinds.includes(kind)) throw new Error('请选择润色或 AI 辅助');
 }
 
 function isObject(value) {
@@ -86,7 +86,7 @@ export function setAssistant(kind, patch) {
     });
 }
 
-// 一键回到默认：接口跟随使用中，温度用助手默认值，其他采样不设置。
+// 一键回到默认：接口用默认的那个，温度用助手默认值，其他采样不设置。
 export function resetAssistant(kind) {
     assertKind(kind);
     return updateSettings(settings => {

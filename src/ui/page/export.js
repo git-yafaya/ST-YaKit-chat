@@ -2,8 +2,8 @@
  * 「文本导出」页（只管界面，数据和导出都交给业务层）
  *
  * 布局（主次分明）：
- *   导出预览（主要内容）→ 正则匹配（直接影响预览）→ 底部操作条（导出设置入口 + 导出按钮）
- *   楼层范围、消息类型、导出格式、文件名收在「导出设置」侧边抽屉里
+ *   导出预览（主要内容）→ 清理正文（直接影响预览，正则规则收在折叠里）→ 底部操作条（预设 + 导出设置 + 导出）
+ *   格式、内容、楼层、文件名收在「导出设置」侧边抽屉里
  *
  * ───────── 界面需要的业务接口（YaKitChat，界面通过 parent.YaKitChat 调用）─────────
  *
@@ -13,22 +13,23 @@
  *     start: string, end: string,    起止楼层（allFloors 为 false 时有效，可能为空字符串）
  *     types: { ai, user, system },   三种消息类型的开关（隐藏的楼层按它原来的类型算）
  *     includeHidden: boolean,        包含在酒馆里隐藏过的楼层
- *     format: 'txt' | 'md' | 'epub' | 'jsonl', 文件格式；jsonl = 酒馆聊天文件，只保留当前显示的回复，其他字段原样保留，「带类别标注 / 仅正文」不生效
- *     labels: 'with' | 'plain',      带类别标注 / 仅正文
+ *     format: 'txt' | 'md' | 'epub' | 'jsonl', 文件格式；jsonl = 酒馆聊天文件，只保留当前显示的回复，其他字段原样保留，labels 不生效
+ *     labels: 'with' | 'plain',      用户台词前加名字 / 只有正文
  *     illustrated: boolean,          插画小说：导出 EPUB 时带上柏宝绘、智绘姬生成的图片（只对 EPUB 生效，存进导出预设）
  *                                    loadSettings 返回的设置里没有这一项（且不是 null）时，界面认为还没接入：开关不能点，说明写「还没接入」
  *     fileName: string,              文件名，空字符串表示用默认名
- *     mode: 'delete' | 'keep' | 'replace',  界面正在看哪一组规则（删除组 / 保留组 / 替换组），三组始终同时生效
+ *     mode: 'delete' | 'keep' | 'replace',  旧设置留下的字段，界面原样带着不再改；三组规则始终同时生效
  *     replaceRules: [{ find, to }],  替换组：find 写法同其他规则，to 是替换成的文字（可为空，{{match}} 表示整段匹配）
  *                                    清洗顺序：保留组 → 替换组 → 删除组
  *     keepRules: string[],           保留组规则：有保留组规则时先只留下它们匹配到的内容，再在其中执行删除组（rules）
  *     rules: string[],               正则规则，每条是用户原样输入的文字
  *   }
  *
- * 1. exportUI.getChatInfo() → { status: 'ok' | 'none', floorCount: number }
- *      none = 没打开聊天
- * 2. exportUI.previewMessages(settings, count) → [{ floor, type: 'ai'|'user', name, text }]
+ * 1. exportUI.getChatInfo() → { status: 'ok' | 'none', floorCount: number, chatId: string }
+ *      none = 没打开聊天，这时没有 chatId；chatId 变了就是换了聊天
+ * 2. exportUI.previewMessages(settings, count) → [{ floor, type: 'ai'|'user', name, text, emptied }]
  *      按 settings 读取、过滤、正则匹配后，返回最后 count 条；可以是同步值或 Promise
+ *      emptied = 原文有字、清理后变空，这一条不会导出
  * 3. exportUI.isValidRule(source) → boolean
  *      这条规则能不能用；界面据此显示「这条规则无效，已忽略」
  * 4. exportUI.exportFile(settings) → { count: number }
@@ -43,7 +44,7 @@
  *      tags 是嵌套结构：[{ name, label, count, floors, rule, innerRule, shellRules, children }]
  *      同名兄弟合并成一项，count 是出现次数，floors 是出现在多少层；
  *      shellRules 是「只删标签本身、正文留着」用的三条查找式（开、闭、自闭合），替换成空即可
- *      没提供这个函数时，不显示「标签」这一行
+ *      没提供这个函数时，不显示「整理标签」按钮
  *    exportUI.tagRules(name) → 同上单个节点，名字不合法时返回 null
  *      手动输入标签名时用，拿到和识别结果一样的三套规则
  *    exportUI.getFirstFloorTag() → 首楼正文首尾包着的标签名，没有就是 ''
@@ -58,10 +59,11 @@
  * ───────── 给面板里其他页面脚本用（预设页 preset.js）─────────
  *   window.YaKitExportPage.getState()        当前导出设置（副本）
  *   window.YaKitExportPage.replaceState(s)   换成另一份导出设置并刷新界面（切换预设、从备份恢复后调用）
- *   window.YaKitExportPage.addRules(rules, group)  把规则追加到某一组（'delete' / 'keep'，默认当前在看的一组）并保存（已有的不重复加），返回实际加了几条
+ *   window.YaKitExportPage.addRules(rules, group)  把规则追加到某一组（'delete' / 'keep'，默认当前在看的那一组）并保存（已有的不重复加），返回实际加了几条
  *   window.YaKitExportPage.setStacked(count) 正在叠加几套预设；两套以上时规则列表只读（预设页切换时调用）
  *   window.YaKitExportPage.getChatStatus()   'ok' | 'none' | 'unavailable'
  *   window 事件 yakit-export-change          导出设置有任何改动时触发，event.detail 是改动后的设置副本
+ *   window 事件 yakit-preset-create          点了「存为预设」时发出，由预设页打开新建流程
  */
 (() => {
   const PREVIEW_COUNT = 2;
@@ -69,6 +71,7 @@
 
   const TYPE_LABELS = { ai: 'AI', user: '用户' };
   const FORMAT_LABELS = { txt: 'TXT', md: 'Markdown', epub: 'EPUB', jsonl: '酒馆聊天' };
+  const EXPORT_LABELS = { txt: '导出 TXT', md: '导出 Markdown', epub: '导出 EPUB', jsonl: '导出聊天文件' };
 
   const service = () => parent.YaKitChat?.exportUI;
   const ready = () => Boolean(service());
@@ -144,10 +147,6 @@
     body.firstChild.textContent = text;
   }
 
-  // 看第几楼：空着显示最近 2 条；填了楼号显示这一楼和它前一条（楼号从 0 开始，按当前设置筛选后的楼层）
-  let previewFloor = null;
-  const PREVIEW_SUBTITLE = '最近 2 条消息导出后的样子';
-
   let previewToken = 0;
   async function renderPreview() {
     const info = chatInfo();
@@ -155,29 +154,31 @@
 
     if (info.status !== 'ok') {
       showEmpty(EMPTY_TEXT[info.status] || EMPTY_TEXT.none);
+      renderEmptied([]);
       return;
     }
 
     // 放大查看开着时一起刷新全部楼层
     if ($('preview-drawer').open) renderFullPreview();
     const token = ++previewToken;
-    let messages;
+    // 业务每次都要清洗全部楼层，一次取全：最后几条拿来预览，其余只数清理后变空的
+    let all;
     try {
-      if (previewFloor === null) {
-        messages = await service().previewMessages(structuredClone(state), PREVIEW_COUNT);
-      } else {
-        const all = await service().previewMessages(structuredClone(state), Math.max(info.floorCount || 0, 0));
-        messages = (all || []).filter((message) => message.floor <= previewFloor).slice(-PREVIEW_COUNT);
-      }
+      all = await service().previewMessages(structuredClone(state), Math.max(info.floorCount || 0, 0)) || [];
     } catch (error) {
-      if (token === previewToken) showEmpty('预览加载失败');
+      if (token === previewToken) {
+        showEmpty('预览加载失败');
+        renderEmptied([]);
+      }
       YaKitErrorLog.warn('预览失败', error);
       return;
     }
     if (token !== previewToken) return; // 期间设置又变了，丢掉旧结果
 
-    if (!messages?.length) {
-      showEmpty(previewFloor === null ? '（无可预览内容）' : `第 ${previewFloor} 楼之前没有可预览的内容`);
+    renderEmptied(all);
+    const messages = all.slice(-PREVIEW_COUNT);
+    if (!messages.length) {
+      showEmpty('（无可预览内容）');
       return;
     }
     const body = $('preview-body');
@@ -185,6 +186,16 @@
     body.scrollTop = body.scrollHeight;
     // 分段的高度在排版后才准确，下一帧再滚一次到底
     requestAnimationFrame(() => { body.scrollTop = body.scrollHeight; });
+  }
+
+  // 清理后变空的楼层不会导出，多半是没有标签的台词和开场白，写明条数
+  function renderEmptied(messages) {
+    const count = (type) => messages.filter((message) => message.emptied && message.type === type).length;
+    const user = count('user');
+    const ai = count('ai');
+    const parts = [user && `你的 ${user} 条台词`, ai && `${ai} 条 AI 回复`].filter(Boolean);
+    $('emptied-warning').hidden = !parts.length;
+    $('emptied-warning-text').textContent = parts.length ? `${parts.join('和 ')}清理后是空的，不会导出。` : '';
   }
 
   function renderMessage(message) {
@@ -195,11 +206,12 @@
     const text = item.querySelector('.preview-text');
     text.classList.toggle('is-empty', !message.text);
     if (message.text) text.replaceChildren(...splitIntoChunks(message.text));
-    else text.textContent = '（匹配后为空）';
+    else text.textContent = '（清理后为空）';
     return item;
   }
 
   // 放大查看：按当前设置显示全部楼层导出后的样子（楼层范围、消息类型、规则都生效）
+  let previewFloor = null;             // 看第几楼，空着就从头看
   let fullToken = 0;
   async function renderFullPreview() {
     const box = $('preview-drawer-body');
@@ -339,14 +351,21 @@
     }
   };
 
-  // 当前正在看的那一组规则；mode 只决定看哪一组，三组都会生效
+  // 正在看的那一组只影响界面，不写进设置，免得换一组看看就让预设变成「有改动」；三组都会生效
   const GROUP_KEYS = { delete: 'rules', keep: 'keepRules', replace: 'replaceRules' };
-  const groupKey = (group = state.mode) => GROUP_KEYS[group] || GROUP_KEYS.delete;
-  const groupRules = (group = state.mode) => {
-    const key = groupKey(group);
+  const GROUP_LABELS = { delete: '删除匹配', keep: '只保留匹配', replace: '替换' };
+  let viewGroup = 'delete';
+  const groupRules = (group = viewGroup) => {
+    const key = GROUP_KEYS[group];
     if (!Array.isArray(state[key])) state[key] = [];
     return state[key];
   };
+
+  // 正在看的那一组是空的、别的组有规则时，换到有规则的那一组
+  function showFilledGroup() {
+    if (!groupRules().length) viewGroup = Object.keys(GROUP_KEYS).find((group) => groupRules(group).length) || viewGroup;
+    $('rule-mode').value = viewGroup;
+  }
 
   // 替换组：一行两个输入框，左边查找、右边替换成的文字
   function renderReplaceRules() {
@@ -372,13 +391,14 @@
         groupRules('replace')[index].find = find.value;
         check();
         save();
-        renderModeCounts();
-        renderPreview();
+        renderRuleSummary();
+        schedulePreview();
       });
       to.addEventListener('input', () => {
         groupRules('replace')[index].to = to.value;
         save();
-        renderPreview();
+        renderRuleSummary();
+        schedulePreview();
       });
       const remove = row.querySelector('yakit-button');
       remove.setAttribute('aria-label', `删除第 ${index + 1} 条替换规则`);
@@ -395,7 +415,7 @@
   function renderRules() {
     const list = $('rule-list');
     const rules = groupRules();
-    if (state.mode === 'replace') renderReplaceRules();
+    if (viewGroup === 'replace') renderReplaceRules();
     else list.replaceChildren(...rules.map((rule, index) => {
       const row = document.createElement('div');
       row.className = 'rule-row';
@@ -415,6 +435,7 @@
         groupRules()[index] = input.value;
         check();
         save();
+        renderRuleSummary();
         schedulePreview();
       });
       const remove = row.querySelector('yakit-button');
@@ -428,12 +449,8 @@
       return row;
     }));
     $('rule-empty').hidden = rules.length > 0;
-    $('rule-empty').textContent = { keep: '还没有保留规则，保留全文。', replace: '还没有替换规则，正文照原样。' }[state.mode]
-      || '还没有删除规则，导出原文。';
     applyStackedLock();
-    $('rule-count').textContent = rules.length ? `${rules.length} 条规则` : '';
-    renderModeCounts();
-    renderTagEntry();
+    renderRuleSummary();
     renderRuleResize();
   }
 
@@ -498,16 +515,12 @@
     if ($('tag-drawer').open) renderTagTree();
   }
 
-  /* ---------- 卡片上的标签入口：写当前处理了几个标签，点开抽屉整理 ---------- */
+  /* ---------- 卡片上的标签入口 ---------- */
 
   const canOpenTags = () => typeof service()?.scanTagTree === 'function';
 
   function renderTagEntry() {
-    const button = $('tag-open');
-    button.hidden = !(ready() && canOpenTags() && chatInfo().status === 'ok');
-    if (button.hidden) return;
-    const count = currentTagPlan().length;
-    button.textContent = count ? `整理标签 · ${count}` : '整理标签';
+    $('tag-open').hidden = !(ready() && canOpenTags() && chatInfo().status === 'ok');
   }
 
   /* ---------- 标签抽屉：识别楼层 + 嵌套结构 + 每个标签怎么处理 ---------- */
@@ -519,13 +532,13 @@
     { value: 'delete', label: '删掉整块' },
     { value: 'strip', label: '只删标签' },
   ];
-  const ACTION_GROUP = { keep: '保留', delete: '替换', strip: '替换' };
 
   let tagTree = [];                  // 识别到的嵌套结构
   let manualTags = [];               // 手动输入的，加上存过处理方式但这次没识别到的，排在最前面
   const typedTags = new Set();       // 这次手动输入的标签名
   const folded = new Set();          // 收起来的标签名
   let treeToken = 0;
+  let scanning = false;
 
   const flattenTree = (nodes, list = []) => {
     for (const node of nodes) {
@@ -615,9 +628,23 @@
     walk(manualTags, 0);
     walk(tagTree, 0);
     list.replaceChildren(...rows);
-    $('tag-tree-empty').hidden = rows.length > 0;
-    renderTagPlanCount();
+    renderTagNote();
+    const planned = currentTagPlan().length;
+    $('tag-plan-count').textContent = planned ? `已处理 ${planned} 种标签` : '';
     renderFirstFloor();
+  }
+
+  // 列表下面的小字：正在识别，或者一个标签都没有
+  function renderTagNote() {
+    const note = $('tag-tree-note');
+    note.hidden = !scanning && $('tag-tree').childElementCount > 0;
+    note.textContent = scanning ? '正在识别标签…' : '没有识别到标签。';
+  }
+
+  function setScanning(value) {
+    scanning = value;
+    $('tag-rescan').toggleAttribute('loading', value);
+    renderTagNote();
   }
 
   // 首楼下拉：可选识别到和手动加的成对标签，当前值从首楼正文里读
@@ -707,22 +734,12 @@
     return row;
   }
 
-  function renderTagPlanCount() {
-    const counts = { 保留: 0, 替换: 0 };
-    for (const { action } of currentTagPlan()) {
-      const group = ACTION_GROUP[action];
-      if (group) counts[group] += 1;
-    }
-    const parts = Object.entries(counts).filter(([, count]) => count).map(([group, count]) => `${group} ${count}`);
-    $('tag-plan-count').textContent = parts.length ? `已写入：${parts.join(' · ')}` : '还没选怎么处理';
-  }
-
   // 识别成功返回 true；失败或被更新的识别取代返回 false
   async function loadTagTree() {
     if (!canOpenTags()) return false;
     const token = ++treeToken;
-    const button = $('tag-rescan');
-    button.setAttribute('loading', '');
+    let ok = true;
+    setScanning(true);
     try {
       const result = await service().scanTagTree({ start: state.tagScan.start, end: state.tagScan.end });
       if (token !== treeToken) return false;
@@ -734,18 +751,16 @@
       if (token !== treeToken) return false;
       YaKitErrorLog.warn('识别标签失败', error);
       tagTree = [];
+      ok = false;
       YaKitToast.show('识别标签失败', 'danger');
-      renderTagTree();
-      return false;
-    } finally {
-      if (token === treeToken) button.removeAttribute('loading');
     }
+    setScanning(false);
     renderTagTree();
-    return true;
+    return ok;
   }
 
-  function openTagDrawer() {
-    // 记下来、这次没识别到的标签，也要能看到和改
+  // 列出标签：记下来、这次没识别到的也要能看到和改；还没识别过就识别一次
+  function fillTagList() {
     const known = new Set([...manualTags, ...flattenTree(tagTree)].map((node) => node.name));
     for (const { name } of state.tagPlan) {
       if (known.has(name)) continue;
@@ -755,11 +770,26 @@
         known.add(name);
       }
     }
+    renderTagTree();
+    if (!tagTree.length) loadTagTree();
+  }
+
+  function openTagDrawer() {
     $('tag-from').value = state.tagScan.start;
     $('tag-to').value = state.tagScan.end;
     $('tag-drawer').show();
-    renderTagTree();
-    if (!tagTree.length) loadTagTree();
+    fillTagList();
+  }
+
+  // 换了聊天：上一个聊天识别到的标签全部丢掉，正在跑的识别也作废；处理方式跟着规则走，不动
+  function resetTags() {
+    treeToken += 1;
+    tagTree = [];
+    manualTags = [];
+    typedTags.clear();
+    folded.clear();
+    setScanning(false);
+    if ($('tag-drawer').open) fillTagList();
   }
 
   $('tag-open').addEventListener('click', () => openTagDrawer());
@@ -785,16 +815,17 @@
     typedTags.add(node.name);
     manualTags.unshift(node);
     renderTagTree();
+    $('tag-tree').firstElementChild.scrollIntoView({ block: 'nearest' });
   });
   $('tag-manual').addEventListener('input', () => $('tag-manual').removeAttribute('error'));
   $('tag-first-floor').addEventListener('change', async (event) => {
     const name = event.detail.value;
     try {
       await service().setFirstFloorTag(name);
-      YaKitToast.show(name ? `首楼已包上 <${name}>` : '首楼已去掉标签', 'success');
+      YaKitToast.show(name ? `开场白已包上 <${name}>` : '开场白已去掉标签', 'success');
     } catch (error) {
-      YaKitErrorLog.warn('修改首楼标签失败', error);
-      YaKitToast.show(error?.message || '修改首楼标签失败', 'danger');
+      YaKitErrorLog.warn('修改开场白标签失败', error);
+      YaKitToast.show(error?.message || '修改开场白标签失败', 'danger');
     }
     // 首楼正文变了，重新识别一次让次数跟上
     loadTagTree();
@@ -803,8 +834,7 @@
   $('tag-done').addEventListener('click', () => $('tag-drawer').close());
 
   $('rule-add').addEventListener('click', () => {
-    if (state.mode === 'replace') groupRules('replace').push({ find: '', to: '' });
-    else groupRules().push('');
+    groupRules().push(viewGroup === 'replace' ? { find: '', to: '' } : '');
     save();
     renderRules();
     const inputs = $('rule-list').querySelectorAll('yakit-input');
@@ -812,48 +842,64 @@
     $('rule-list').scrollTop = $('rule-list').scrollHeight;
   });
 
-  // 切换只换正在编辑的那一组，两组规则都保留、都生效
+  // 切换只换正在编辑的那一组，三组规则都保留、都生效
   $('rule-mode').addEventListener('change', (event) => {
-    state.mode = event.detail.value;
-    save();
+    viewGroup = event.detail.value;
     renderRules();
-    renderSummary();
+  });
+  $('rule-collapse').addEventListener('toggle', (event) => {
+    if (!event.detail.open) return;
+    showFilledGroup();
+    renderRules();
   });
 
-  // 分段选择器上写各组条数
-  function renderModeCounts() {
-    const counts = {
-      delete: groupRules('delete').filter(Boolean).length,
-      keep: groupRules('keep').filter(Boolean).length,
-      replace: groupRules('replace').filter((rule) => rule?.find).length,
-    };
-    $('rule-mode').querySelectorAll('option').forEach((option) => {
-      const label = { keep: '只保留匹配', replace: '替换' }[option.value] || '删除匹配';
-      option.textContent = counts[option.value] ? `${label} ${counts[option.value]}` : label;
-    });
+  // 折叠行尾写总条数，分段选择器写各组条数，卡片副标题写清理了什么；写错的规则不算进「清理了什么」
+  function renderRuleSummary() {
+    const entries = Object.keys(GROUP_KEYS).flatMap((group) => groupRules(group).map((rule) => (
+      group === 'replace' ? { group, source: rule?.find, to: rule?.to } : { group, source: rule }
+    ))).filter(({ source }) => source?.trim());
+    const invalid = entries.filter(({ source }) => !ruleIsValid(source)).length;
+
+    for (const option of $('rule-mode').querySelectorAll('option')) {
+      const count = entries.filter(({ group }) => group === option.value).length;
+      const label = `${GROUP_LABELS[option.value]}${count ? ` ${count}` : ''}`;
+      // 内容没变就不写：分段选择器一改选项就会重建，键盘焦点会丢
+      if (option.textContent !== label) option.textContent = label;
+    }
+    $('rule-collapse').setAttribute('summary', entries.length
+      ? `${entries.length} 条${invalid ? ` · ${invalid} 条无效` : ''}` : '没有');
+
+    // 标签写进来的规则按标签算，剩下的才按条数算
+    const tags = currentTagPlan();
+    const made = tags.map(({ name, action }) => rulesFor(nodeFor(name), action));
+    const byTag = ({ group, source, to }) => made.some(({ keep = [], replace = [] }) => (group === 'keep'
+      ? keep.includes(source)
+      : group === 'replace' && replace.some((rule) => rule.find === source && rule.to === to)));
+    const others = entries.filter((entry) => !byTag(entry) && ruleIsValid(entry.source)).length;
+    const parts = [];
+    if (tags.length) parts.push(`已处理 ${tags.length} 种标签`);
+    if (others) parts.push(tags.length ? `另有 ${others} 条规则` : `已启用 ${others} 条规则`);
+    $('rule-card').setAttribute('subtitle', parts.join(' · ') || '还没有清理，导出原文。');
   }
 
   /* ---------- 导出设置抽屉 ---------- */
 
+  // 预览副标题写当前导出设置，和默认不同的才多写一项；导出按钮带上格式
   function renderSummary() {
     const { floorCount } = chatInfo();
     const last = Math.max((floorCount || 0) - 1, 0);
-    const range = state.allFloors ? '全部楼层' : `第 ${state.start || 0}–${state.end || last} 楼`;
-    const types = anyType()
-      ? Object.keys(TYPE_LABELS).filter((key) => state.types[key]).map((key) => TYPE_LABELS[key]).join('/')
-      : '未选择消息类型';
-    const format = state.format === 'jsonl' ? FORMAT_LABELS.jsonl : `${FORMAT_LABELS[state.format]}${state.labels === 'with' ? ' 带标注' : ' 仅正文'}`;
-    $('export-summary').textContent = `${range} · ${types}${state.includeHidden === false ? '（不含隐藏）' : ''} · ${format}`;
-    $('floor-hint').textContent = floorCount ? `当前聊天共 ${floorCount} 条，楼层 0–${last}` : '当前聊天没有消息';
-  }
-
-  // 导出设置抽屉里的小示例：让用户看懂「带类别标注 / 仅正文」的区别（只是示意，实际格式以导出结果为准）
-  const FORMAT_EXAMPLES = {
-    with: '你的名字：我们今天去海边吧。\n\n好呀，我去准备泳衣！',
-    plain: '我们今天去海边吧。\n\n好呀，我去准备泳衣！',
-  };
-  function renderFormatExample() {
-    $('format-example-text').textContent = FORMAT_EXAMPLES[state.labels] || FORMAT_EXAMPLES.with;
+    const parts = [
+      `最近 ${PREVIEW_COUNT} 条`,
+      state.allFloors ? '全部楼层' : `第 ${state.start || 0}–${state.end || last} 楼`,
+    ];
+    if (!anyType()) parts.push('没选消息类型');
+    else if (!state.types.user) parts.push('只有 AI 回复');
+    else if (!state.types.ai) parts.push('只有用户台词');
+    if (state.includeHidden === false) parts.push('不含隐藏楼层');
+    parts.push(FORMAT_LABELS[state.format]);
+    $('preview-card').setAttribute('subtitle', parts.join(' · '));
+    $('export-go').textContent = EXPORT_LABELS[state.format];
+    $('floor-hint').textContent = floorCount ? `共 ${floorCount} 条，楼层 0–${last}` : '当前聊天没有消息';
   }
 
   function changed() {
@@ -874,11 +920,10 @@
       return false;
     }
   })();
-  // 酒馆聊天文件不分「带类别标注 / 仅正文」，换成说明小字
+  // 酒馆聊天文件自带说话人，不用加名字，换成说明小字
   function syncFormatOptions() {
     const jsonl = state.format === 'jsonl';
     $('opt-labels').hidden = jsonl;
-    $('format-example').hidden = jsonl;
     $('opt-jsonl-note').hidden = !jsonl;
   }
 
@@ -1025,11 +1070,11 @@
     renderChapterNames(chapters);
   }
 
-  // HTML 注释：去掉时不用管；保留时出现「只去掉注释符号」，当前导出范围里有注释才提醒
+  // HTML 注释：去掉时不用管；关掉开关才出现「只去掉注释符号」，当前导出范围里有注释才提醒
   let commentToken = 0;
   async function syncComments() {
     const strip = state.stripComments !== false;
-    $('opt-comments').value = strip ? 'strip' : 'keep';
+    $('opt-comments').checked = strip;
     $('opt-comment-text').checked = Boolean(state.commentText);
     $('comment-keep').hidden = strip;
     const warning = $('comment-warning');
@@ -1053,14 +1098,13 @@
     }
     const where = count === null ? '有注释（统计处数还没接入）' : `有 ${count} 处注释`;
     $('comment-warning-text').textContent = state.commentText
-      ? `当前导出范围里${where}，注释里的文字会变成普通正文。`
-      : `当前导出范围里${where}，在酒馆里看不见，导出后会原样显示成 <!-- … -->。`;
+      ? `${where}，里面的文字会变成正文。`
+      : `${where}，酒馆里看不见，导出后会显示成 <!-- … -->。`;
     warning.hidden = false;
   }
 
   // 把 state 写回各个控件（初始化、换成另一份设置时用）
   function syncControls() {
-    $('rule-mode').value = state.mode;
     $('opt-all-floors').checked = state.allFloors;
     $('floor-range').hidden = state.allFloors;
     $('opt-start').value = state.start;
@@ -1068,12 +1112,11 @@
     Object.keys(TYPE_LABELS).forEach((key) => { $(`opt-type-${key}`).checked = state.types[key]; });
     $('opt-include-hidden').checked = state.includeHidden !== false;
     $('opt-format').value = state.format;
-    $('opt-labels').value = state.labels;
+    $('opt-labels').checked = state.labels === 'with';
     syncIllustrated();
     syncComments();
     $('opt-file-name').value = state.fileName;
     $('type-warning').hidden = anyType();
-    renderFormatExample();
   }
 
   function bindSettings() {
@@ -1130,8 +1173,7 @@
       changed();
     });
     $('opt-labels').addEventListener('change', (event) => {
-      state.labels = event.detail.value;
-      renderFormatExample();
+      state.labels = event.detail.checked ? 'with' : 'plain';
       changed();
     });
 
@@ -1155,7 +1197,7 @@
     });
 
     $('opt-comments').addEventListener('change', (event) => {
-      state.stripComments = event.detail.value !== 'keep';
+      state.stripComments = event.detail.checked;
       changed();
     });
     $('opt-comment-text').addEventListener('change', (event) => {
@@ -1170,26 +1212,22 @@
 
     $('export-settings').addEventListener('click', () => $('export-drawer').show());
     $('export-drawer').addEventListener('open', renderChapterSummary);
-    // 卡片上和放大抽屉里的「看第几楼」是同一个值，改哪边两边一起变
-    const setPreviewFloor = (text) => {
+    $('preview-drawer-floor').addEventListener('change', (event) => {
+      const text = event.currentTarget.value.trim();
       const value = text === '' ? null : Math.trunc(Number(text));
       previewFloor = value === null || !Number.isFinite(value) ? null : Math.max(0, value);
-      const shown = previewFloor === null ? '' : String(previewFloor);
-      $('preview-floor').value = shown;
-      $('preview-drawer-floor').value = shown;
-      $('preview-card').setAttribute('subtitle', previewFloor === null ? PREVIEW_SUBTITLE : `第 ${previewFloor} 楼导出后的样子`);
-      renderPreview();
-    };
-    for (const id of ['preview-floor', 'preview-drawer-floor']) {
-      $(id).addEventListener('change', (event) => setPreviewFloor(event.currentTarget.value.trim()));
-    }
+      event.currentTarget.value = previewFloor === null ? '' : String(previewFloor);
+      renderFullPreview();
+    });
     $('preview-expand').addEventListener('click', () => {
-      $('preview-drawer-floor').value = previewFloor === null ? '' : String(previewFloor);
       renderFullPreview();
       $('preview-drawer').show();
     });
     $('export-drawer-done').addEventListener('click', () => $('export-drawer').close());
   }
+
+  // 新建流程在预设页，这里只发通知
+  $('export-preset-create').addEventListener('click', () => window.dispatchEvent(new CustomEvent('yakit-preset-create')));
 
   /* ---------- 导出 ---------- */
 
@@ -1212,7 +1250,14 @@
 
   function watchChat() {
     if (!ready() || typeof service().onChatChanged !== 'function') return;
+    let { chatId } = chatInfo();
     const unsubscribe = service().onChatChanged(() => {
+      // 同一个聊天来了新消息也会走到这里，只有换了聊天才清空标签
+      const current = chatInfo().chatId;
+      if (current !== chatId) {
+        chatId = current;
+        resetTags();
+      }
       renderSummary();
       schedulePreview();
       renderTagEntry();
@@ -1226,6 +1271,7 @@
     replaceState(next = {}) {
       Object.assign(state, structuredClone(defaults), next, { types: { ...defaults.types, ...next.types } });
       for (const key of ['rules', 'keepRules', 'replaceRules']) if (!Array.isArray(state[key])) state[key] = [];
+      showFilledGroup();
       syncControls();
       renderRules();
       renderSummary();
@@ -1233,12 +1279,11 @@
       renderChapterSummary();
       notifyChange();
     },
-    addRules(rules = [], group = state.mode) {
-      const key = groupKey(group === 'keep' ? 'keep' : 'delete');
-      if (!Array.isArray(state[key])) state[key] = [];
-      const fresh = [...new Set(rules)].filter((rule) => rule && !state[key].includes(rule));
+    addRules(rules = [], group = viewGroup) {
+      const list = groupRules(group === 'keep' ? 'keep' : 'delete');
+      const fresh = [...new Set(rules)].filter((rule) => rule && !list.includes(rule));
       if (!fresh.length) return 0;
-      state[key].push(...fresh);
+      list.push(...fresh);
       save();
       renderRules();
       renderPreview();
@@ -1246,12 +1291,14 @@
     },
     setStacked(count = 0) {
       stackedCount = Number(count) || 0;
+      $('export-preset-create').hidden = stackedCount > 0;
       applyStackedLock();
     },
     getChatStatus: () => chatInfo().status,
   };
 
   bindSettings();
+  showFilledGroup();
   syncControls();
   renderRules();
   renderSummary();

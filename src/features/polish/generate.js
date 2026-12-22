@@ -190,7 +190,7 @@ export function createGenerator(context, inputs = null, { worldInfo = false } = 
             // 文风和原文只插入一次，不展开其中的宏或替换标记。
             return [{ role: 'system', content: system }, { role: 'user', content: task }];
         };
-        // 输出上限取「参数」里的设置，不随原文字数调整。
+        // 输出上限取「请求参数」里的设置，不随原文字数调整。
         let problem = '';
         for (let attempt = 0; attempt <= retries;) {
             checkCancelled(signal);

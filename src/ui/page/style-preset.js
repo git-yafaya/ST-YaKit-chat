@@ -1,7 +1,7 @@
 /**
- * 预设页「文风预设」+ 预设类别切换（导出预设 / 文风预设）（只管界面，数据、文件读写都交给业务层）
+ * 预设页「文风」+ 类别切换（导出预设 / 文风）（只管界面，数据、文件读写都交给业务层）
  *
- * 一套文风预设只存名字和文风要求正文；正在用的那套就是润色时用的文风（润色设置里的「文风」下拉框和这里是同一个选择）。
+ * 一套文风只存名字和文风要求正文；正在用的那套就是润色时用的文风（润色设置里的「文风」下拉框和这里是同一个选择）。
  *
  * ───────── 界面需要的业务接口（YaKitChat.styles，界面通过 parent.YaKitChat 调用）─────────
  *
@@ -18,14 +18,14 @@
  *  8. styles.exportStyle(id)                        把这套文风下载成文件
  *  9. styles.importStyle(text) → 新 style           text 是用户选的文件内容；重名自动加序号
  *
- * 给润色页用：window 事件 yakit-style-change（文风列表或正在用的文风变化时触发）
- * 没提供 styles 时，文风预设显示「文风预设还没接入」，导入和新建按钮照样显示但不能点。
+ * window 事件 yakit-style-change：文风列表或正在用的文风变化时触发，本页和润色页都听它重新读取；
+ *   润色页换文风、从备份恢复（preset.js）也会发
+ * 没提供 styles 时，显示「文风还没接入」，导入和新建按钮照样显示但不能点。
  */
 (() => {
   const $ = (id) => document.getElementById(id);
   const service = () => parent.YaKitChat?.styles;
 
-  const SUBTITLES = { export: '保存导出页的规则、消息类型和格式', style: '润色时要求的文字风格' };
   const ACTIONS = [
     { action: 'edit', label: '编辑', icon: '../icons/edit.svg' },
     { action: 'duplicate', label: '复制', icon: '../icons/copy.svg' },
@@ -58,7 +58,6 @@
   function showKind(kind) {
     $('preset-export-section').hidden = kind !== 'export';
     $('preset-style-section').hidden = kind !== 'style';
-    $('preset-card').setAttribute('subtitle', SUBTITLES[kind]);
     if (kind === 'style') load();
   }
   $('preset-kind').addEventListener('change', (event) => showKind(event.detail.value));
@@ -73,7 +72,7 @@
         styles = Array.isArray(list) ? list : [];
         activeId = styles.some((style) => style.id === id) ? id : null;
       } catch (error) {
-        YaKitErrorLog.warn('读取文风预设失败', error);
+        YaKitErrorLog.warn('读取文风失败', error);
         styles = [];
         activeId = null;
       }
@@ -89,9 +88,7 @@
     if (!available || !styles.length) {
       $('style-list').replaceChildren();
       empty.hidden = false;
-      empty.innerHTML = available
-        ? '还没有文风预设。<br>点「新建文风」，写下想要的文字风格。'
-        : '文风预设还没接入';
+      empty.textContent = available ? '还没有文风' : '文风还没接入';
       return;
     }
     empty.hidden = true;
@@ -127,7 +124,6 @@
         showError(error, '切换文风失败');
       }
     });
-    await load();
     notifyChange();
   }
 
@@ -174,7 +170,6 @@
         }
       });
     }
-    await load();
     notifyChange();
   }
 
@@ -251,14 +246,15 @@
     }
     await run(event.currentTarget, async () => {
       try {
+        const isNew = !editingId;
         const saved = await service().save(draft());
         $('style-drawer').close();
-        YaKitToast.show(`已保存「${saved?.name || $('style-name').value.trim()}」`, 'success');
+        if (isNew) await service().activate(saved.id);
+        YaKitToast.show(isNew ? '已保存并启用' : `已保存「${saved.name}」`, 'success');
       } catch (error) {
         showError(error, '保存文风失败');
       }
     });
-    await load();
     notifyChange();
   });
 
@@ -289,10 +285,10 @@
         showError(error, '导入文风失败');
       }
     });
-    await load();
     notifyChange();
   });
 
+  window.addEventListener('yakit-style-change', load);
   window.addEventListener('yakit-tab', (event) => {
     if (event.detail.tab === 'preset' && $('preset-kind').value === 'style') load();
   });

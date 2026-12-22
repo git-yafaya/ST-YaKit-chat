@@ -8,7 +8,8 @@
  *   yakit-closed 弹窗被关掉（面板里的抽屉随之收起）
  *
  * 面板内部还有：yakit-export-change（导出设置改动，export.js 发出）、yakit-theme-switch-change（从备份恢复主题切换方式）、
- * yakit-error-log-change（报错记录变化，error-log.js 发出）
+ * yakit-error-log-change（报错记录变化，error-log.js 发出）、yakit-restore（从备份恢复完成，preset.js 发出）、
+ * yakit-preset-create（导出页点了「存为预设」，export.js 发出）
  */
 (() => {
   YaKitScrollbar.install(document);

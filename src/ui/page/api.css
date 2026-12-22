@@ -1,44 +1,28 @@
-/* 设置页里的 API 部分（原「API 管理」页） */
-/* 各折叠项展开后顶部一句说明这一块管什么 */
-.api-section-note { margin: 0 0 14px; }
-
+/* 设置页里的 AI 部分：API 配置、助手、提示词、请求参数 */
 .list-add { margin-top: 10px; }
 
 /* 抽屉里：模型名称输入框右边放「获取模型」按钮，按钮和输入框底边对齐 */
 .api-model-row { display: flex; align-items: flex-end; gap: 8px; }
 .api-model-row yakit-input { flex: 1; min-width: 0; }
 .api-model-row yakit-button { margin-bottom: 4px; }
+/* 触屏上按钮和输入框一样高 */
+@media (pointer: coarse) { .api-model-row yakit-button { margin-bottom: 0; } }
 
-/* 助手：名字在左、小号下拉在右 */
-.assistant-card yakit-select { width: min(240px, 62%); }
-.assistant-card .field-note:last-child { margin-bottom: 0; }
-.assistant-reset { justify-content: flex-end; margin-top: 4px; }
-/* 采样参数：和上面几行一样，一行一项，名字在左、输入框在右 */
-.sampling-grid { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+/* 顶部的分段选在看哪一个助手、哪一类提示词 */
+#assistant-kind, #prompt-kind { margin-bottom: 10px; }
+
+/* 助手：一行一项，名字在左、控件在右 */
+#api-entry-assistants > .setting-field { margin-bottom: 8px; }
+#api-entry-assistants yakit-select, .sampling-cell yakit-input { width: min(240px, 62%); }
+.sampling-grid { display: flex; flex-direction: column; gap: 6px; }
 .sampling-cell { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sampling-cell yakit-input { width: min(240px, 62%); }
-.assistant-card .sampling-grid + .field-note { margin-top: 8px; }
+.assistant-reset { justify-content: flex-end; margin-top: 8px; }
 
-#prompt-target-note { margin: 0 0 14px; }
-/* 恢复默认放左边，取消和保存放右边 */
-
-/* 参数卡片 */
-.request-timeout { display: flex; align-items: center; gap: 6px; }
-.request-timeout yakit-input { width: 96px; }
+/* 请求参数：输入框后面跟单位 */
+.request-value { display: flex; align-items: center; gap: 6px; }
+.request-value yakit-input { width: 96px; }
 .request-unit { font-size: 13px; color: var(--text-body); }
-.request-gap { margin-top: 14px; }
 
-@media (max-width: 600px) {
-  .api-model-row yakit-button { --btn-height: 34px; --btn-font: 13px; margin-bottom: 1px; }
-  /* 助手的下拉框在手机上加高，手指好点 */
-  .assistant-card yakit-select { --select-height: 34px; --select-font: 13px; }
-  .sampling-cell yakit-input { --input-height: 34px; }
-}
-
-/* 自定义提示词：分段选在看哪一类，下面是这一类的提示词列表 */
-#prompt-kind { margin-bottom: 10px; }
+/* 提示词抽屉 */
+#prompt-target-note { margin: 0 0 14px; }
 #prompt-name { margin-bottom: 14px; }
-
-/* 助手下面的破限词、提示词两行，比接口那一行缩一点 */
-.assistant-card .sub-field { margin-top: 6px; }
-.assistant-card .sub-field .setting-label { color: var(--text-body); }

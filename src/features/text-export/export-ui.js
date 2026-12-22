@@ -12,7 +12,9 @@ function chatInfo(context) {
     if (context?.characterId == null || !Array.isArray(context.chat)) {
         return { status: 'none', floorCount: 0 };
     }
-    return { status: 'ok', floorCount: context.chat.length };
+    const character = context.characters?.[context.characterId];
+    // chatId 只用来比较是不是换了聊天；不同角色的聊天可能同名，带上头像区分。
+    return { status: 'ok', floorCount: context.chat.length, chatId: `${character?.avatar ?? ''}/${context.chatId ?? character?.chat ?? ''}` };
 }
 
 function getChatInfo() {
@@ -94,6 +96,8 @@ function previewMessages(settings = {}, count = 2) {
         type: getMessageType(message),
         name: typeof message.name === 'string' ? message.name : '',
         text: illustrated ? message.mes.replace(TOKEN_PATTERN, '〔插图〕') : message.mes,
+        // 原文有字、清理后变空：导出时会跳过这一条。
+        emptied: !message.mes?.trim?.() && Boolean(context.chat[message.floor - 1].mes?.trim?.()),
     }));
 }
 

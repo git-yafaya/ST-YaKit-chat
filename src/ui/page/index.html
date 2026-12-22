@@ -33,81 +33,87 @@
   <main>
     <!-- ========== 页签：文本导出 ========== -->
     <div data-page="export" class="export-page">
-      <!-- 主要内容：导出预览 -->
-      <yakit-card class="preview-card" id="preview-card" title="导出预览" subtitle="最近 2 条消息导出后的样子">
-        <!-- 导出设置入口和当前设置摘要，放在预览标题同一行 -->
-        <div slot="extra" class="preview-extra">
-          <span class="export-summary" id="export-summary"></span>
-          <yakit-input id="preview-floor" class="preview-floor" type="number" size="sm" placeholder="看第几楼" aria-label="预览第几楼"></yakit-input>
-          <yakit-button id="export-settings" size="sm" icon="../icons/settings.svg">导出设置</yakit-button>
-          <yakit-button id="preview-expand" size="sm" variant="ghost" icon="../icons/expand.svg" aria-label="查看全部楼层的导出预览"></yakit-button>
-        </div>
+      <!-- 主要内容：导出预览，副标题是当前导出设置的摘要 -->
+      <yakit-card class="preview-card" id="preview-card" title="导出预览">
+        <yakit-button slot="extra" id="preview-expand" size="sm" variant="ghost" icon="../icons/expand.svg" aria-label="查看全部楼层的导出预览"></yakit-button>
         <div id="preview-body"></div>
       </yakit-card>
 
-      <!-- 紧跟其下：正则匹配 -->
-      <yakit-card class="rule-card" id="rule-card" title="正则匹配">
-        <!-- 整理标签入口和匹配方式放在标题同一行 -->
-        <div slot="extra" class="rule-extra">
+      <!-- 紧跟其下：清理正文，副标题写现在清理了什么 -->
+      <yakit-card class="rule-card" id="rule-card" title="清理正文" subtitle="还没有清理，导出原文。">
+        <div slot="extra" class="btn-row rule-extra">
           <yakit-button id="tag-open" size="sm" hidden>整理标签</yakit-button>
-          <yakit-segmented id="rule-mode" size="sm" aria-label="匹配方式" value="delete">
+          <yakit-button id="ai-open" size="sm" icon="../icons/sparkle.svg" hidden>AI 辅助</yakit-button>
+        </div>
+        <p class="field-note stack-note" id="stack-note" hidden></p>
+        <!-- 清理后变空的楼层不会导出，数量写在这里 -->
+        <div class="notice is-warning" id="emptied-warning" role="status" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4M12 17h.01"/></svg>
+          <span id="emptied-warning-text"></span>
+        </div>
+        <yakit-collapse plain id="rule-collapse" title="正则规则" summary="没有">
+          <yakit-segmented id="rule-mode" block aria-label="看哪一组规则" value="delete">
             <option value="delete">删除匹配</option>
             <option value="keep">只保留匹配</option>
             <option value="replace">替换</option>
           </yakit-segmented>
-        </div>
-        <p class="field-note stack-note" id="stack-note" hidden></p>
-        <p class="rule-empty" id="rule-empty">还没有规则，导出原文。</p>
-        <div class="rule-list" id="rule-list"></div>
-        <div class="rule-resize" id="rule-resize" role="separator" aria-orientation="horizontal" aria-label="拖动调整规则列表高度" hidden></div>
-        <div class="btn-row rule-add">
-          <yakit-button id="rule-add" size="sm" icon="../icons/plus.svg">添加规则</yakit-button>
-          <yakit-button id="ai-open" size="sm" icon="../icons/sparkle.svg" hidden>AI 辅助</yakit-button>
-          <span class="card-extra" id="rule-count"></span>
-        </div>
+          <p class="rule-empty" id="rule-empty" hidden>这一组还没有规则。</p>
+          <div class="rule-list" id="rule-list"></div>
+          <div class="rule-resize" id="rule-resize" role="separator" aria-orientation="horizontal" aria-label="拖动调整规则列表高度" hidden></div>
+          <div class="btn-row rule-add">
+            <yakit-button id="rule-add" size="sm" icon="../icons/plus.svg">添加规则</yakit-button>
+          </div>
+        </yakit-collapse>
       </yakit-card>
 
-      <!-- 底部操作条 -->
-      <div class="export-bar">
-        <!-- 预设：不切页签就能换；改了规则或设置后点「更新预设」存回当前预设 -->
+      <!-- 底部操作条：预设 + 导出设置 + 导出，手机上吸底 -->
+      <div class="export-bar sticky-bar">
+        <!-- 没用预设时显示「存为预设」（export.js 管）；用着预设且有改动时显示「更新预设」（preset.js 管） -->
         <div class="export-preset" id="export-preset" hidden>
           <yakit-select id="export-preset-select" size="sm" multiple multi-label="{n} 套叠加" placeholder="不使用预设" aria-label="导出预设"></yakit-select>
+          <yakit-button id="export-preset-create" size="sm" hidden>存为预设</yakit-button>
           <yakit-button id="export-preset-save" size="sm" disabled>更新预设</yakit-button>
         </div>
-        <yakit-button id="export-go" variant="primary" icon="../icons/ouput.svg">导出</yakit-button>
+        <yakit-button id="export-settings" icon="../icons/settings.svg" aria-label="导出设置"><span class="export-settings-text">导出设置</span></yakit-button>
+        <yakit-button id="export-go" variant="primary" icon="../icons/ouput.svg">导出 TXT</yakit-button>
       </div>
     </div>
 
     <!-- ========== 页签：润色 ========== -->
     <div data-page="polish" class="polish-page" hidden>
       <!-- 主要内容：按段显示原文和润色后的文字 -->
-      <yakit-card class="polish-card" id="polish-card" title="润色结果">
+      <yakit-card class="polish-card" id="polish-card" title="润色">
         <div slot="extra" class="preview-extra">
           <span class="export-summary" id="polish-summary"></span>
-          <yakit-button id="polish-settings" size="sm" variant="ghost" icon="../icons/settings.svg">润色设置</yakit-button>
-        </div>
-        <div class="polish-toolbar" id="polish-toolbar" hidden>
-          <span class="polish-context" id="polish-context"></span>
-          <yakit-segmented id="polish-view" size="sm" aria-label="显示哪种文字" value="polished">
+          <yakit-segmented id="polish-view" size="sm" aria-label="显示哪种文字" value="polished" hidden>
             <option value="polished">润色后</option>
             <option value="original">原文</option>
           </yakit-segmented>
+          <yakit-button id="polish-settings" size="sm" variant="ghost" icon="../icons/settings.svg">设置</yakit-button>
         </div>
-        <div class="notice is-warning" id="polish-chat-notice" role="status" hidden>
+        <!-- 同一个提醒位：一次只说最要紧的一件事 -->
+        <div class="notice is-warning polish-tip" id="polish-tip" role="status" hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4M12 17h.01"/></svg>
           <span></span>
-        </div>
-        <div class="polish-new" id="polish-new" hidden>
-          <span class="field-note" id="polish-new-text"></span>
-          <yakit-button id="polish-new-go" size="sm" icon="../icons/sparkle.svg">润色新增部分</yakit-button>
+          <yakit-button id="polish-tip-go" size="sm" hidden></yakit-button>
         </div>
         <div class="polish-list" id="polish-list"></div>
+        <!-- 第 1 段写好后移到它下面：不满意就写要求重写，满意再继续 -->
+        <div class="polish-feedback" id="polish-feedback" hidden>
+          <yakit-input id="polish-feedback-text" label="哪里不满意？" multiline rows="2" placeholder="写下要求，再重写第 1 段"></yakit-input>
+          <div class="btn-row polish-feedback-quick" id="polish-feedback-quick"></div>
+          <div class="polish-feedback-foot">
+            <yakit-select id="polish-feedback-style" size="sm" aria-label="用哪套文风"></yakit-select>
+            <yakit-button id="polish-feedback-go">按要求重写第 1 段</yakit-button>
+          </div>
+        </div>
       </yakit-card>
 
       <!-- 底部操作条：进度 + 停止（进行中才有）+ 开始 / 继续 + 导出；主按钮一次只做一件事 -->
-      <div class="export-bar polish-bar">
+      <div class="export-bar polish-bar sticky-bar">
         <div class="polish-progress">
           <span class="polish-progress-text" id="polish-progress-text"></span>
+          <yakit-button id="polish-failed" size="sm" variant="ghost" hidden></yakit-button>
           <div class="polish-progress-track" id="polish-progress-track" role="progressbar" aria-label="润色进度" aria-valuemin="0" aria-valuemax="100" hidden>
             <div class="polish-progress-fill" id="polish-progress-fill"></div>
           </div>
@@ -115,133 +121,96 @@
         <div class="btn-row polish-actions">
           <yakit-button id="polish-select-clear" variant="ghost" hidden>取消选择</yakit-button>
           <yakit-button id="polish-stop" icon="../icons/close.svg" hidden>停止</yakit-button>
+          <yakit-button id="polish-export" icon="../icons/ouput.svg" hidden>导出</yakit-button>
           <yakit-button id="polish-run" variant="primary" icon="../icons/sparkle.svg" disabled>开始润色</yakit-button>
-          <yakit-button id="polish-export" icon="../icons/ouput.svg" disabled>导出</yakit-button>
         </div>
       </div>
     </div>
 
     <!-- ========== 页签：设置 ========== -->
-    <!-- 一级项目点开在原地往下展开；同一时间只展开一项，页面保持简短 -->
+    <!-- 四组卡片：AI、界面、备份、维护；点开在原地往下展开，四组里同一时间只展开一项。新设置项放进对应的组 -->
     <div data-page="settings" hidden>
+      <!-- AI：逻辑在 api.js -->
       <div class="settings-list">
-        <yakit-collapse id="set-update" title="更新" icon="../icons/input.svg" hidden>
-          <div class="setting-field">
-            <span class="setting-label">更新纪实插件</span>
-            <div class="btn-row update-actions">
-              <yakit-button id="notice-open" hidden>更新公告</yakit-button>
-              <yakit-button id="update-go">检查更新</yakit-button>
-            </div>
-          </div>
-          <p class="field-note">从仓库拉取纪实的最新版本，只更新本插件。<br>更新完成后会自动刷新网页。</p>
-          <div class="notice" id="update-error" role="alert" hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
-            <span></span>
-          </div>
-        </yakit-collapse>
-        <!-- 原「API 管理」页：副 API、提示词、助手、请求参数（逻辑在 api.js） -->
         <yakit-collapse id="api-entry-profiles" title="API 配置" icon="../icons/link.svg">
-          <p class="field-note api-section-note">纪实的 AI 功能用哪个接口</p>
-          <div class="choice-list" id="api-list" role="list"></div>
-          <p class="list-empty" id="api-unavailable" hidden>API 管理还没接入</p>
+          <div class="choice-list" id="api-list" role="radiogroup" aria-label="API 配置"></div>
+          <p class="list-empty" id="api-unavailable" hidden>API 配置还没接入</p>
           <div class="btn-row list-add" id="api-actions">
             <yakit-button id="api-create" size="sm" variant="primary" icon="../icons/plus.svg">新建配置</yakit-button>
           </div>
         </yakit-collapse>
-        <yakit-collapse id="api-entry-prompts" title="自定义提示词" icon="../icons/edit.svg">
-          <p class="field-note api-section-note">发给 AI 的提示词，每一类可以存好几条，点一条就是用它</p>
+        <!-- 两个助手共用一份控件，切换分段时换成对应助手的值 -->
+        <yakit-collapse id="api-entry-assistants" title="助手" icon="../icons/sparkle.svg" hidden>
+          <yakit-segmented id="assistant-kind" size="sm" block value="polish" aria-label="助手">
+            <option value="polish">润色</option>
+            <option value="regex">AI 辅助</option>
+          </yakit-segmented>
+          <div class="setting-field">
+            <span class="setting-label">接口</span>
+            <yakit-select id="assistant-profile" size="sm" data-field="profile" aria-label="接口"></yakit-select>
+          </div>
+          <div class="setting-field">
+            <span class="setting-label">破限词</span>
+            <yakit-select id="assistant-jailbreak" size="sm" data-field="jailbreak" aria-label="破限词"></yakit-select>
+          </div>
+          <yakit-collapse plain title="高级">
+            <div class="sampling-grid" id="assistant-sampling">
+              <label class="sampling-cell"><span class="setting-label">温度</span><yakit-input type="number" size="sm" data-param="temperature" placeholder="不设置" aria-label="温度"></yakit-input></label>
+              <label class="sampling-cell"><span class="setting-label">Top P</span><yakit-input type="number" size="sm" data-param="topP" placeholder="不设置" aria-label="Top P"></yakit-input></label>
+              <label class="sampling-cell"><span class="setting-label">Top K</span><yakit-input type="number" size="sm" data-param="topK" placeholder="不设置" aria-label="Top K"></yakit-input></label>
+              <label class="sampling-cell"><span class="setting-label">频率惩罚</span><yakit-input type="number" size="sm" data-param="frequencyPenalty" placeholder="不设置" aria-label="频率惩罚"></yakit-input></label>
+              <label class="sampling-cell"><span class="setting-label">存在惩罚</span><yakit-input type="number" size="sm" data-param="presencePenalty" placeholder="不设置" aria-label="存在惩罚"></yakit-input></label>
+            </div>
+            <div class="btn-row assistant-reset"><yakit-button id="assistant-reset" size="sm">重置参数</yakit-button></div>
+          </yakit-collapse>
+        </yakit-collapse>
+        <yakit-collapse id="api-entry-prompts" title="提示词" icon="../icons/edit.svg" hidden>
           <yakit-segmented id="prompt-kind" size="sm" block value="jailbreak" aria-label="提示词类型">
             <option value="jailbreak">破限词</option>
-            <option value="regex">正则助手</option>
-            <option value="polish">润色助手</option>
+            <option value="polish">润色</option>
+            <option value="regex">AI 辅助</option>
           </yakit-segmented>
-          <div class="prompt-card" id="prompt-card">
-              <div class="choice-list prompt-fixed" id="prompt-list" role="list"></div>
-          </div>
-          <div class="btn-row list-add" id="prompt-actions">
+          <div class="choice-list" id="prompt-list" role="radiogroup" aria-label="提示词"></div>
+          <div class="btn-row list-add">
             <yakit-button id="prompt-create" size="sm" variant="primary" icon="../icons/plus.svg">新建提示词</yakit-button>
           </div>
         </yakit-collapse>
-        <yakit-collapse id="api-entry-assistants" title="助手" icon="../icons/sparkle.svg" hidden>
-          <p class="field-note api-section-note">各个 AI 功能用哪个接口</p>
-          <div class="assistant-card" id="assistant-card" hidden>
-              <div class="setting-field">
-                <span class="setting-label">正则助手</span>
-                <yakit-select size="sm" data-kind="regex" aria-label="正则助手用的接口"></yakit-select>
-              </div>
-              <div class="setting-field sub-field">
-                <span class="setting-label">破限词</span>
-                <yakit-select size="sm" data-jailbreak="regex" aria-label="正则助手用哪条破限词"></yakit-select>
-              </div>
-              <div class="setting-field sub-field">
-                <span class="setting-label">提示词</span>
-                <yakit-select size="sm" data-rules="regex" aria-label="正则助手用哪条提示词"></yakit-select>
-              </div>
-              <div class="sampling-grid" data-kind="regex">
-                <label class="sampling-cell"><span class="setting-label">温度</span><yakit-input type="number" size="sm" data-param="temperature" placeholder="不设置" aria-label="正则助手温度"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">Top P</span><yakit-input type="number" size="sm" data-param="topP" placeholder="不设置" aria-label="正则助手Top P"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">Top K</span><yakit-input type="number" size="sm" data-param="topK" placeholder="不设置" aria-label="正则助手Top K"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">频率惩罚</span><yakit-input type="number" size="sm" data-param="frequencyPenalty" placeholder="不设置" aria-label="正则助手频率惩罚"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">存在惩罚</span><yakit-input type="number" size="sm" data-param="presencePenalty" placeholder="不设置" aria-label="正则助手存在惩罚"></yakit-input></label>
-              </div>
-              <p class="field-note">文本导出页「AI 辅助」生成规则时用。<br>破限词和提示词选「跟随使用中」时，跟着「自定义提示词」里正在用的那条走。</p>
-              <div class="btn-row assistant-reset"><yakit-button data-reset="regex">重置</yakit-button></div>
-              <div class="setting-field request-gap">
-                <span class="setting-label">润色助手</span>
-                <yakit-select size="sm" data-kind="polish" aria-label="润色助手用的接口"></yakit-select>
-              </div>
-              <div class="setting-field sub-field">
-                <span class="setting-label">破限词</span>
-                <yakit-select size="sm" data-jailbreak="polish" aria-label="润色助手用哪条破限词"></yakit-select>
-              </div>
-              <div class="setting-field sub-field">
-                <span class="setting-label">提示词</span>
-                <yakit-select size="sm" data-rules="polish" aria-label="润色助手用哪条提示词"></yakit-select>
-              </div>
-              <div class="sampling-grid" data-kind="polish">
-                <label class="sampling-cell"><span class="setting-label">温度</span><yakit-input type="number" size="sm" data-param="temperature" placeholder="不设置" aria-label="润色助手温度"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">Top P</span><yakit-input type="number" size="sm" data-param="topP" placeholder="不设置" aria-label="润色助手Top P"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">Top K</span><yakit-input type="number" size="sm" data-param="topK" placeholder="不设置" aria-label="润色助手Top K"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">频率惩罚</span><yakit-input type="number" size="sm" data-param="frequencyPenalty" placeholder="不设置" aria-label="润色助手频率惩罚"></yakit-input></label>
-                <label class="sampling-cell"><span class="setting-label">存在惩罚</span><yakit-input type="number" size="sm" data-param="presencePenalty" placeholder="不设置" aria-label="润色助手存在惩罚"></yakit-input></label>
-              </div>
-              <p class="field-note">润色页改写文字时用。<br>选「跟随使用中」时，跟着上面列表里正在用的配置走。</p>
-              <div class="btn-row assistant-reset"><yakit-button data-reset="polish">重置</yakit-button></div>
-          </div>
-        </yakit-collapse>
-        <yakit-collapse id="api-entry-request" title="参数" icon="../icons/settings.svg" hidden>
-          <p class="field-note api-section-note">所有 AI 请求共用</p>
-          <div class="request-card" id="request-card" hidden>
-              <div class="setting-field">
-                <span class="setting-label">超时时间</span>
-                <div class="request-timeout">
-                  <yakit-input id="request-timeout" type="number" size="sm" aria-label="超时时间（秒）" placeholder="360"></yakit-input>
-                  <span class="request-unit">秒</span>
-                </div>
-              </div>
-              <p class="field-note">等这么久还没回复就结束这次请求。<br>建议 360 秒，模型慢或文字很长时再调大。</p>
-              <div class="setting-field request-gap">
-                <span class="setting-label">自动重试</span>
-                <yakit-segmented id="request-retries" size="sm" aria-label="自动重试次数" value="1">
-                  <option value="0">不重试</option>
-                  <option value="1">1 次</option>
-                  <option value="2">2 次</option>
-                  <option value="3">3 次</option>
-                </yakit-segmented>
-              </div>
-              <p class="field-note">回复里读不到结果时自动再请求，超时和连不上不重试。<br>建议 1 次，每次重试都会再消耗额度。</p>
-              <div class="setting-field request-gap">
-                <span class="setting-label">最大输出</span>
-                <div class="request-timeout">
-                  <yakit-input id="request-max-tokens" type="number" size="sm" aria-label="最大输出（token）" placeholder="65535"></yakit-input>
-                  <span class="request-unit">token</span>
-                </div>
-              </div>
-              <p class="field-note">润色时每次最多让 AI 写这么多，写不完会自动接着写。<br>模型报错说长度超出上限时调小，比如 8192。</p>
-          </div>
-        </yakit-collapse>
-        <yakit-collapse id="set-theme" title="主题">
+        <yakit-collapse id="api-entry-request" title="请求参数" icon="../icons/settings.svg" hidden>
           <div class="setting-field">
+            <span class="setting-label">超时时间</span>
+            <div class="request-value">
+              <yakit-input id="request-timeout" type="number" size="sm" aria-label="超时时间（秒）" placeholder="360"></yakit-input>
+              <span class="request-unit">秒</span>
+            </div>
+          </div>
+          <p class="field-note">建议 360 秒，模型慢或文字很长时再调大。</p>
+          <div class="setting-field setting-gap">
+            <span class="setting-label">自动重试</span>
+            <yakit-segmented id="request-retries" size="sm" aria-label="自动重试次数" value="1">
+              <option value="0">不重试</option>
+              <option value="1">1 次</option>
+              <option value="2">2 次</option>
+              <option value="3">3 次</option>
+            </yakit-segmented>
+          </div>
+          <p class="field-note">建议 1 次，每次重试都会再消耗额度。</p>
+          <div class="setting-field setting-gap">
+            <span class="setting-label">最大输出</span>
+            <div class="request-value">
+              <yakit-input id="request-max-tokens" type="number" size="sm" aria-label="最大输出（token）" placeholder="65535"></yakit-input>
+              <span class="request-unit">token</span>
+            </div>
+          </div>
+          <p class="field-note">建议不改，模型报错说长度超出上限时再调小，比如 8192。</p>
+        </yakit-collapse>
+      </div>
+
+      <!-- 界面 -->
+      <div class="settings-list">
+        <yakit-collapse id="set-theme" title="主题">
+          <div class="themes" id="themes" role="radiogroup" aria-label="主题"></div>
+          <yakit-select id="theme-select" aria-label="主题" hidden></yakit-select>
+          <div class="setting-field setting-gap">
             <span class="setting-label">切换方式</span>
             <yakit-segmented id="theme-switch-mode" size="sm" aria-label="主题切换方式" value="auto">
               <option value="auto">自动</option>
@@ -249,9 +218,6 @@
               <option value="select">下拉框</option>
             </yakit-segmented>
           </div>
-          <p class="field-note" id="theme-switch-note">选主题时显示插画还是下拉框。<br>建议选自动：电脑看插画，手机用下拉框。</p>
-          <div class="themes" id="themes" role="radiogroup" aria-label="主题"></div>
-          <yakit-select id="theme-select" aria-label="主题" hidden></yakit-select>
         </yakit-collapse>
         <yakit-collapse id="set-nav" title="导航栏位置" icon="../icons/menu.svg">
           <div class="setting-field">
@@ -262,51 +228,69 @@
               <option value="bottom">下方</option>
             </yakit-segmented>
           </div>
-          <p class="field-note">页签放在顶部还是底部。<br>建议选自动：电脑放上方，手机放下方。</p>
         </yakit-collapse>
-        <!-- 组件示例：开发时对照用，平时隐藏；浏览器里 localStorage 的 yakit-demo 设为 on 才显示 -->
-        <yakit-collapse id="set-demo" title="组件示例" summary="按钮、输入框、开关等" icon="../icons/folder.svg" link hidden></yakit-collapse>
+      </div>
+
+      <!-- 备份：逻辑在 preset.js -->
+      <div class="settings-list">
+        <yakit-collapse id="set-backup" title="备份与恢复" icon="../icons/folder.svg" hidden>
+          <p class="field-note backup-note">包含导出预设、导出设置、文风、提示词和界面设置，不含 API 配置、密钥和润色结果。</p>
+          <div class="btn-row">
+            <yakit-button id="backup-export">备份</yakit-button>
+            <yakit-button id="backup-restore">恢复</yakit-button>
+          </div>
+        </yakit-collapse>
+      </div>
+
+      <!-- 维护 -->
+      <div class="settings-list">
         <yakit-collapse id="set-errors" title="报错记录" icon="../icons/bell.svg">
-          <p class="field-note error-log-note">纪实最近出过的错，最多保留 50 条。<br>反馈问题时点「复制全部」，把内容发给作者。</p>
+          <p class="field-note error-log-note" id="error-log-note">反馈问题时点「复制全部」，把内容发给作者。</p>
           <div class="error-log" id="error-log"></div>
-          <p class="list-empty" id="error-log-empty">还没有报错。</p>
+          <p class="list-empty" id="error-log-empty">还没有报错</p>
           <div class="btn-row error-log-actions" id="error-log-actions">
             <yakit-button id="error-log-copy" size="sm" icon="../icons/copy.svg">复制全部</yakit-button>
             <yakit-button id="error-log-clear" size="sm" variant="ghost" icon="../icons/trash.svg">清空</yakit-button>
           </div>
         </yakit-collapse>
+        <yakit-collapse id="set-update" title="更新" icon="../icons/input.svg" hidden>
+          <div class="btn-row">
+            <yakit-button id="update-go">检查更新</yakit-button>
+            <yakit-button id="notice-open" hidden>更新公告</yakit-button>
+          </div>
+          <div class="notice" id="update-error" role="alert" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+            <span></span>
+          </div>
+        </yakit-collapse>
+        <!-- 组件示例：开发时对照用，平时隐藏；浏览器里 localStorage 的 yakit-demo 设为 on 才显示 -->
+        <yakit-collapse id="set-demo" title="组件示例" summary="按钮、输入框、开关等" icon="../icons/folder.svg" link hidden></yakit-collapse>
       </div>
     </div>
 
     <!-- ========== 页签：预设 ========== -->
     <div data-page="preset" class="preset-page" hidden>
-      <!-- 备份：预设卡片上方单独一行 -->
-      <div class="btn-row backup-actions">
-        <yakit-button id="backup-export" icon="../icons/ouput.svg">备份全部</yakit-button>
-        <yakit-button id="backup-restore" icon="../icons/input.svg">从备份恢复</yakit-button>
-      </div>
-      <!-- 主要内容：预设列表 -->
-      <yakit-card class="preset-card" id="preset-card" title="预设" subtitle="保存导出页的规则、消息类型和格式">
-        <yakit-segmented slot="extra" id="preset-kind" size="sm" aria-label="预设类别" value="export">
-          <option value="export">导出预设</option>
-          <option value="style">文风预设</option>
-        </yakit-segmented>
-        <!-- 导出预设 -->
+      <yakit-segmented id="preset-kind" block aria-label="预设类别" value="export">
+        <option value="export">导出预设</option>
+        <option value="style">文风</option>
+      </yakit-segmented>
+      <yakit-card>
+        <!-- 导出预设：可以叠加，方形勾选框 -->
         <div id="preset-export-section">
-          <div class="choice-list" id="preset-list" role="list"></div>
+          <div class="choice-list" id="preset-list" role="group" aria-label="导出预设"></div>
           <p class="list-empty" id="preset-empty" hidden></p>
           <div class="btn-row list-add" id="preset-actions">
+            <yakit-button id="preset-create" size="sm" variant="primary" icon="../icons/plus.svg">把当前导出设置存为预设</yakit-button>
             <yakit-button id="preset-import" size="sm" variant="ghost" icon="../icons/input.svg">导入</yakit-button>
-            <yakit-button id="preset-create" size="sm" variant="primary" icon="../icons/plus.svg">存为新预设</yakit-button>
           </div>
         </div>
-        <!-- 文风预设 -->
+        <!-- 文风：单选 -->
         <div id="preset-style-section" hidden>
-          <div class="choice-list" id="style-list" role="list"></div>
+          <div class="choice-list" id="style-list" role="radiogroup" aria-label="文风"></div>
           <p class="list-empty" id="style-empty" hidden></p>
-          <div class="btn-row list-add" id="style-actions">
-            <yakit-button id="style-import" size="sm" variant="ghost" icon="../icons/input.svg">导入</yakit-button>
+          <div class="btn-row list-add">
             <yakit-button id="style-create" size="sm" variant="primary" icon="../icons/plus.svg">新建文风</yakit-button>
+            <yakit-button id="style-import" size="sm" variant="ghost" icon="../icons/input.svg">导入</yakit-button>
           </div>
         </div>
       </yakit-card>
@@ -319,109 +303,91 @@
 
   <!-- 文本导出：导出设置抽屉 -->
   <yakit-drawer id="export-drawer" title="导出设置" side="left">
-    <section class="drawer-section">
-      <h3>楼层范围</h3>
-      <yakit-switch id="opt-all-floors" label="导出全部楼层"></yakit-switch>
-      <div id="floor-range">
-        <div class="range-inputs">
-          <yakit-input id="opt-start" label="起始楼层" type="number" size="sm" placeholder="0"></yakit-input>
-          <yakit-input id="opt-end" label="结束楼层" type="number" size="sm" placeholder="最后一楼"></yakit-input>
-        </div>
-      </div>
-      <p class="field-note" id="floor-hint"></p>
-    </section>
-
-    <section class="drawer-section">
-      <h3>消息类型</h3>
-      <div class="drawer-rows">
-        <yakit-switch id="opt-type-ai" label="AI 回复" description="角色说的话"></yakit-switch>
-        <yakit-switch id="opt-type-user" label="用户台词" description="你发的消息"></yakit-switch>
-        <yakit-switch id="opt-include-hidden" label="包含隐藏的楼层" description="关掉后，在酒馆里隐藏过的楼层都不导出"></yakit-switch>
-      </div>
-      <div class="notice" id="type-warning" role="alert" hidden>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
-        <span>请至少选择一种消息类型</span>
-      </div>
-    </section>
-
     <section class="drawer-section drawer-stack">
-      <h3>导出格式</h3>
+      <h3>格式</h3>
       <yakit-segmented id="opt-format" block aria-label="文件格式" value="txt">
         <option value="txt">TXT</option>
         <option value="md">Markdown</option>
         <option value="epub">EPUB</option>
         <option value="jsonl">酒馆聊天</option>
       </yakit-segmented>
-      <yakit-segmented id="opt-labels" block aria-label="内容格式" value="with">
-        <option value="with">带类别标注</option>
-        <option value="plain">仅正文</option>
-      </yakit-segmented>
+      <p class="field-note" id="opt-jsonl-note" hidden>能直接导入酒馆，正文按规则清理，其他信息原样保留。</p>
       <yakit-switch id="opt-illustrated" label="插画小说" hidden></yakit-switch>
       <!-- EPUB 章节：只在选 EPUB 时显示，设置存在业务的 EPUB 偏好里 -->
-      <div class="epub-chapters" id="epub-chapters" hidden>
+      <div id="epub-chapters" hidden>
         <div class="chapter-size">
           <yakit-input id="opt-chapter-size" label="每章消息数" type="number" size="sm" placeholder="2"></yakit-input>
         </div>
         <p class="field-note" id="chapter-summary"></p>
-        <yakit-collapse id="chapter-names" title="自定义章节标题" summary="默认标题">
+        <yakit-collapse plain id="chapter-names" title="自定义章节标题" summary="默认标题">
           <div class="chapter-name-list" id="chapter-name-list"></div>
         </yakit-collapse>
       </div>
-      <p class="field-note" id="opt-jsonl-note" hidden>导出成酒馆能直接导入的聊天文件，正文按规则清洗，其他信息原样保留。<br>建议先导出一份，导入后可以反复清洗。</p>
-      <figure class="format-example" id="format-example" aria-label="导出效果示例">
-        <figcaption>示例</figcaption>
-        <pre id="format-example-text"></pre>
-      </figure>
-      <!-- HTML 注释：默认去掉；保留时有注释才提醒，并可以只去掉注释符号 -->
-      <div class="comment-options">
-        <yakit-segmented id="opt-comments" block aria-label="HTML 注释" value="strip">
-          <option value="strip">去掉所有 HTML 注释</option>
-          <option value="keep">保留 HTML 注释</option>
-        </yakit-segmented>
-        <div id="comment-keep" hidden>
-          <yakit-switch id="opt-comment-text" label="只去掉注释符号" description="去掉 &lt;!-- 和 --&gt;，里面的文字留在正文里"></yakit-switch>
-          <p class="field-note comment-note">注意：若预设中有打草稿的条目，开启后正文会混乱，草稿会跳出来！</p>
-          <div class="notice is-warning" id="comment-warning" role="status" hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
-            <span id="comment-warning-text"></span>
-          </div>
+    </section>
+
+    <section class="drawer-section">
+      <h3>内容</h3>
+      <yakit-switch id="opt-type-ai" label="AI 回复"></yakit-switch>
+      <yakit-switch id="opt-type-user" label="用户台词"></yakit-switch>
+      <yakit-switch id="opt-include-hidden" label="隐藏的楼层"></yakit-switch>
+      <yakit-switch id="opt-labels" label="在我的话前加名字"></yakit-switch>
+      <yakit-switch id="opt-comments" label="去掉 HTML 注释"></yakit-switch>
+      <!-- 保留注释时才有的二级开关；导出范围里有注释才提醒 -->
+      <div class="comment-keep" id="comment-keep" hidden>
+        <yakit-switch id="opt-comment-text" label="只去掉注释符号" description="里面的文字留在正文里，预设打的草稿也会跳出来"></yakit-switch>
+        <div class="notice is-warning" id="comment-warning" role="status" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4M12 17h.01"/></svg>
+          <span id="comment-warning-text"></span>
         </div>
+      </div>
+      <div class="notice" id="type-warning" role="alert" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+        <span>AI 回复和用户台词至少选一种</span>
+      </div>
+    </section>
+
+    <section class="drawer-section">
+      <h3>楼层</h3>
+      <yakit-switch id="opt-all-floors" label="全部楼层"></yakit-switch>
+      <div id="floor-range">
+        <div class="range-inputs">
+          <yakit-input id="opt-start" label="起始楼层" type="number" size="sm" placeholder="0"></yakit-input>
+          <yakit-input id="opt-end" label="结束楼层" type="number" size="sm" placeholder="最后一楼"></yakit-input>
+        </div>
+        <p class="field-note" id="floor-hint"></p>
       </div>
     </section>
 
     <section class="drawer-section">
       <h3>文件名</h3>
-      <yakit-input id="opt-file-name" size="sm" placeholder="不填就用角色名加日期"></yakit-input>
+      <yakit-input id="opt-file-name" size="sm" placeholder="不填就用角色名加日期" aria-label="文件名"></yakit-input>
     </section>
 
     <yakit-button slot="footer" id="export-drawer-done" variant="primary">完成</yakit-button>
   </yakit-drawer>
 
-  <!-- 文本导出：标签（识别楼层 + 嵌套结构 + 每个标签怎么处理） -->
-  <yakit-drawer id="tag-drawer" title="标签" side="bottom" resizable>
-    <section class="drawer-section">
-      <div class="tag-range">
-        <yakit-input id="tag-from" type="number" size="sm" placeholder="第一层" aria-label="识别起始楼层"></yakit-input>
-        <span class="tag-range-to">到</span>
-        <yakit-input id="tag-to" type="number" size="sm" placeholder="最后一层" aria-label="识别结束楼层"></yakit-input>
-        <yakit-button id="tag-rescan" size="sm">重新识别</yakit-button>
-      </div>
-      <p class="field-note">不填就识别全部楼层。<br>楼层多时识别要等一会儿。</p>
-    </section>
+  <!-- 文本导出：整理标签（标签列表在最上面，找不到标签时才用的收在下面的折叠里） -->
+  <yakit-drawer id="tag-drawer" title="整理标签" side="bottom" resizable>
     <div class="tag-tree" id="tag-tree" role="list"></div>
-    <p class="list-empty" id="tag-tree-empty" hidden>这些楼层里没有识别到标签。</p>
-    <section class="drawer-section">
-      <div class="tag-manual">
-        <yakit-input id="tag-manual" size="sm" placeholder="输入标签名" aria-label="手动添加标签"></yakit-input>
-        <yakit-button id="tag-manual-add" size="sm" icon="../icons/plus.svg">加到列表</yakit-button>
-      </div>
-      <p class="field-note">没识别到的标签可以自己加。<br>加进来后和识别到的一样选怎么处理。</p>
-    </section>
-    <section class="drawer-section">
-      <h3>首楼</h3>
-      <yakit-select id="tag-first-floor" size="sm" aria-label="首楼包进哪个标签"></yakit-select>
-      <p class="field-note">开场白一般没有标签，选「只要这段」时会被清掉。<br>在这里选一个标签，会直接把首楼正文首尾包上它，改的是聊天记录。</p>
-    </section>
+    <p class="list-empty" id="tag-tree-note" role="status" hidden></p>
+    <div class="tag-more">
+      <yakit-collapse plain title="没找到标签？">
+        <div class="tag-line">
+          <yakit-input id="tag-from" type="number" size="sm" placeholder="第一层" aria-label="识别起始楼层"></yakit-input>
+          <span class="tag-range-to">到</span>
+          <yakit-input id="tag-to" type="number" size="sm" placeholder="最后一层" aria-label="识别结束楼层"></yakit-input>
+          <yakit-button id="tag-rescan" size="sm">重新识别</yakit-button>
+        </div>
+        <div class="tag-line">
+          <yakit-input id="tag-manual" size="sm" placeholder="输入标签名" aria-label="手动添加标签"></yakit-input>
+          <yakit-button id="tag-manual-add" size="sm">加到列表</yakit-button>
+        </div>
+      </yakit-collapse>
+      <yakit-collapse plain title="开场白没有标签？">
+        <yakit-select id="tag-first-floor" size="sm" aria-label="给开场白包上哪个标签"></yakit-select>
+        <p class="field-note">选「只要这段」时，没有标签的开场白会被清掉。<br>在这里给它包上标签，会直接改聊天记录。</p>
+      </yakit-collapse>
+    </div>
     <div slot="footer" class="tag-footer">
       <span class="card-extra" id="tag-plan-count"></span>
       <yakit-button id="tag-done" variant="primary">完成</yakit-button>
@@ -442,7 +408,6 @@
     <p class="ai-context" id="ai-context"></p>
     <section class="drawer-section drawer-stack">
       <yakit-input id="ai-request" label="想删掉或保留什么" required multiline rows="6" maxlength="500" placeholder="例如：去掉每条消息末尾的状态栏" hint="会把最近一条 AI 回复的原文发给模型参考。"></yakit-input>
-      <p class="field-note" id="ai-mode-note"></p>
       <div class="btn-row">
         <yakit-button id="ai-generate" variant="primary" icon="../icons/sparkle.svg" disabled>生成规则</yakit-button>
         <span class="card-extra" id="ai-chat-note"></span>
@@ -469,104 +434,85 @@
 
   <!-- 润色：润色设置抽屉 -->
   <yakit-drawer id="polish-drawer" title="润色设置" side="left">
-    <!-- 已有结果时：说明锁住了什么，整体重来和清空都放这里 -->
-    <div class="polish-lock" id="polish-lock" hidden>
-      <p class="field-note" id="polish-lock-note"></p>
-      <div class="btn-row polish-lock-actions" id="polish-lock-actions">
-        <yakit-button id="polish-redo-all" size="sm" icon="../icons/sparkle.svg">全部重新润色</yakit-button>
-        <yakit-button id="polish-clear" size="sm" icon="../icons/trash.svg">清空结果</yakit-button>
+    <section class="drawer-section polish-task">
+      <div class="setting-field">
+        <span class="setting-label">文风</span>
+        <yakit-select id="polish-style" size="sm" aria-label="用哪套文风"></yakit-select>
       </div>
-    </div>
+      <p class="field-note polish-task-off" id="polish-task-off" hidden>补充要求还没接入</p>
+      <yakit-input id="polish-request" label="补充要求" multiline rows="3" placeholder="只对这个聊天生效，比如：句子短一些"></yakit-input>
+      <div class="polish-ref-list" id="polish-ref-list"></div>
+      <div class="btn-row polish-ref-actions">
+        <yakit-button id="polish-ref-add" size="sm" icon="../icons/plus.svg">添加参考</yakit-button>
+      </div>
+    </section>
 
-    <section class="drawer-section polish-assistant" id="polish-assistant">
-      <h3>润色助手</h3>
+    <section class="drawer-section">
+      <h3>润色哪些内容</h3>
+      <div class="setting-field">
+        <span class="setting-label">清洗与格式</span>
+        <yakit-select id="polish-preset" size="sm" aria-label="用哪套导出预设"></yakit-select>
+      </div>
+      <p class="field-note polish-preset-summary" id="polish-preset-summary"></p>
+      <yakit-switch id="polish-all-floors" class="polish-row" label="润色全部楼层"></yakit-switch>
+      <div id="polish-floor-range">
+        <div class="range-inputs">
+          <yakit-input id="polish-start" label="起始楼层" type="number" size="sm" placeholder="0"></yakit-input>
+          <yakit-input id="polish-end" label="结束楼层" type="number" size="sm" placeholder="最后一楼"></yakit-input>
+        </div>
+        <p class="field-note" id="polish-floor-hint"></p>
+      </div>
+    </section>
+
+    <yakit-collapse plain id="polish-assistant" title="接口与提示词">
       <div class="setting-field">
         <span class="setting-label">接口</span>
         <yakit-select id="polish-api" size="sm" aria-label="润色用哪个接口"></yakit-select>
       </div>
-      <div class="setting-field polish-sub-row">
+      <div class="setting-field polish-row">
         <span class="setting-label">提示词</span>
         <yakit-select id="polish-rules" size="sm" aria-label="润色用哪条提示词"></yakit-select>
       </div>
-      <div class="setting-field polish-sub-row">
+      <div class="setting-field polish-row">
         <span class="setting-label">破限词</span>
         <yakit-select id="polish-jailbreak" size="sm" aria-label="润色用哪条破限词"></yakit-select>
       </div>
-      <p class="field-note" id="polish-assistant-note">和设置页「助手」里的润色助手是同一份，改了马上生效。<br>温度等参数、新建接口和提示词到设置页里调。</p>
-    </section>
+    </yakit-collapse>
 
-    <section class="drawer-section">
-      <div class="setting-field">
-        <span class="setting-label">导出预设</span>
-        <yakit-select id="polish-preset" size="sm" aria-label="用哪套导出预设" data-lock></yakit-select>
-      </div>
-      <p class="field-note polish-preset-summary" id="polish-preset-summary"></p>
-      <p class="field-note">正则规则和导出格式用这套预设，润色只改其中的 AI 楼。<br>预设里要勾着 AI 消息；润色导出只包含正文，不加类别标注。</p>
-      <div class="setting-field polish-style-row">
-        <span class="setting-label">文风</span>
-        <yakit-select id="polish-style" size="sm" aria-label="用哪套文风"></yakit-select>
-      </div>
-      <p class="field-note">所有聊天共用这一个文风，和预设页选的是同一个。<br>换文风不影响已有结果，之后的润色按新文风。</p>
-      <yakit-switch id="polish-world-info" class="polish-world-info" label="携带世界书"></yakit-switch>
-      <yakit-switch id="polish-user-context" class="polish-world-info" label="带上用户发言" data-lock></yakit-switch>
-      <p class="field-note">把你每次发的话作为提示带给 AI，帮它理解剧情走向，不会写进结果。<br>一般不用开；你常在发言里交代剧情时再打开。</p>
-    </section>
-
-    <section class="drawer-section polish-task">
-      <h3>本次任务</h3>
-      <p class="field-note polish-task-off" id="polish-task-off" hidden>本次任务还没接入</p>
-      <yakit-input id="polish-request" label="补充要求" multiline rows="3" placeholder="不填就只按文风润色"></yakit-input>
-      <div class="polish-ref-block">
-        <span class="setting-label">参考材料</span>
-        <div class="polish-ref-list" id="polish-ref-list"></div>
-        <div class="btn-row">
-          <yakit-button id="polish-ref-add" size="sm" icon="../icons/plus.svg">添加参考</yakit-button>
-        </div>
-      </div>
-      <p class="field-note">按聊天保存，下次开始、继续或重做时生效。<br>参考材料只帮助学写法、理解前情，不会写进结果。</p>
-    </section>
-
-    <section class="drawer-section">
-      <h3>楼层范围</h3>
-      <yakit-switch id="polish-all-floors" label="润色全部楼层" data-lock></yakit-switch>
-      <div id="polish-floor-range">
-        <div class="range-inputs">
-          <yakit-input id="polish-start" label="起始楼层" type="number" size="sm" placeholder="0" data-lock></yakit-input>
-          <yakit-input id="polish-end" label="结束楼层" type="number" size="sm" placeholder="最后一楼" data-lock></yakit-input>
-        </div>
-      </div>
-      <p class="field-note" id="polish-floor-hint"></p>
-    </section>
-
-    <section class="drawer-section">
-      <h3>每次发送</h3>
-      <yakit-segmented id="polish-chunk-mode" block aria-label="每次发送几层楼" value="balanced" data-lock-inert>
+    <yakit-collapse plain id="polish-more" title="更多">
+      <span class="setting-label" id="polish-chunk-label">每次发送</span>
+      <yakit-segmented id="polish-chunk-mode" block aria-labelledby="polish-chunk-label" value="balanced">
         <option value="fewer">省次数</option>
         <option value="balanced">均衡</option>
         <option value="quality">重质量</option>
         <option value="custom">自定义</option>
       </yakit-segmented>
+      <p class="field-note" id="polish-chunk-note"></p>
       <div class="setting-field polish-chunk-custom" id="polish-chunk-row" hidden>
         <span class="setting-label">每次楼层</span>
         <div class="request-timeout">
-          <yakit-input id="polish-chunk" type="number" size="sm" aria-label="每次楼层" placeholder="10" data-lock></yakit-input>
+          <yakit-input id="polish-chunk" type="number" size="sm" aria-label="每次楼层" placeholder="10"></yakit-input>
           <span class="request-unit">层</span>
         </div>
       </div>
-      <p class="field-note">每次最多 20 / 10 / 5 层、约 12000 / 6000 / 3000 字，先到哪个就在哪分段。<br>按次计费选省次数，按量计费选重质量；自定义只按层数分。</p>
       <div class="notice" id="polish-chunk-error" role="alert" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
         <span></span>
       </div>
-    </section>
+      <yakit-switch id="polish-world-info" class="polish-row" label="携带世界书"></yakit-switch>
+      <yakit-switch id="polish-user-context" class="polish-row" label="带上用户发言，帮 AI 看懂剧情"></yakit-switch>
+      <yakit-input id="polish-file-name" class="polish-row" label="文件名" size="sm" placeholder="不填就用角色名加日期"></yakit-input>
+      <div class="btn-row polish-row" id="polish-clear-row" hidden>
+        <yakit-button id="polish-clear" size="sm" icon="../icons/trash.svg">清空结果</yakit-button>
+      </div>
+    </yakit-collapse>
 
-    <section class="drawer-section">
-      <h3>文件名</h3>
-      <yakit-input id="polish-file-name" size="sm" placeholder="不填就用角色名加日期"></yakit-input>
-    </section>
-
-    <div slot="footer" class="btn-row polish-drawer-footer">
-      <yakit-button id="polish-drawer-done" variant="primary">完成</yakit-button>
+    <div slot="footer" class="polish-drawer-footer">
+      <p class="field-note" id="polish-redo-note" hidden>有改动要重新开始才生效</p>
+      <div class="btn-row">
+        <yakit-button id="polish-redo-all" hidden>全部重来</yakit-button>
+        <yakit-button id="polish-drawer-done" variant="primary">完成</yakit-button>
+      </div>
     </div>
   </yakit-drawer>
 
@@ -592,7 +538,7 @@
           <option value="local">local</option>
         </yakit-segmented>
       </div>
-      <p class="field-note">决定按哪种接口连接。<br>建议选自动判断：本机和内网地址算 local，其余算 openai。</p>
+      <p class="field-note">建议选自动判断。</p>
     </section>
 
     <section class="drawer-section">
@@ -600,7 +546,7 @@
         <span class="setting-label">测试连接</span>
         <yakit-button id="api-test" size="sm">测试连接</yakit-button>
       </div>
-      <p class="field-note">用上面填写的内容试连一次，会消耗额度或次数！</p>
+      <p class="field-note">用上面填写的内容试连一次，会消耗额度或次数。</p>
       <div class="notice" id="api-test-error" role="alert" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
         <span></span>
@@ -617,7 +563,7 @@
     </div>
   </yakit-drawer>
 
-  <!-- 预设：新建 / 编辑文风预设 -->
+  <!-- 预设：新建 / 编辑文风 -->
   <yakit-drawer id="style-drawer" title="新建文风">
     <section class="drawer-section drawer-stack">
       <yakit-input id="style-name" label="名称" required maxlength="64" placeholder="例如 轻小说"></yakit-input>
@@ -626,14 +572,13 @@
         <yakit-button id="style-template" size="sm" variant="ghost" icon="../icons/plus.svg">插入模板</yakit-button>
       </div>
     </section>
-    <p class="field-note">润色时合进 user 消息里，和本次任务一起发送。<br>在润色设置里选用哪一套文风。</p>
     <div slot="footer" class="btn-row drawer-footer">
       <yakit-button id="style-drawer-cancel" class="footer-cancel">取消</yakit-button>
       <yakit-button id="style-drawer-save" variant="primary">保存</yakit-button>
     </div>
   </yakit-drawer>
 
-  <!-- 设置 · 自定义提示词：编辑固定提示词 -->
+  <!-- 设置 · 提示词：新建 / 编辑 -->
   <yakit-drawer id="prompt-drawer" title="编辑提示词">
     <p class="field-note" id="prompt-target-note"></p>
     <yakit-input id="prompt-name" label="名称" maxlength="30" placeholder="给这条提示词起个名字"></yakit-input>

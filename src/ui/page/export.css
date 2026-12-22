@@ -1,15 +1,15 @@
 /* 文本导出页 */
-/* 电脑上一屏放下：预览占剩余高度，正则匹配和底部操作条按内容高度 */
+/* 电脑上一屏放下：预览占剩余高度，清理正文和底部操作条按内容高度；规则展开后放不下时，预览缩到 180px，整页往下滚 */
 .export-page {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 40px);
-  min-height: 460px;
+  min-height: max(460px, 100vh - 40px);
 }
 .export-page > yakit-card { flex: none; }
 .export-page > .preview-card {
-  flex: 1;
+  /* 基准写 0px：内容再长也不撑高卡片，只在卡片里滚动 */
+  flex: 1 1 0px;
   min-height: 180px;
   display: flex;
   flex-direction: column;
@@ -29,11 +29,11 @@
 .preview-text.is-empty, .preview-empty { color: var(--text-muted); }
 .preview-empty { display: grid; place-items: center; height: 100%; min-height: 80px; }
 
-/* 规则多了在框里滚动：四周留 4px，最上、最下一行和输入框聚焦光晕不被切掉 */
+/* 规则多了在框里滚动：四周留 4px，键盘焦点环不被切掉 */
 .rule-list {
   max-height: 148px;
   overflow-y: auto;
-  margin: -4px;
+  margin: 6px -4px -4px;
   padding: 4px;
 }
 .rule-row { display: flex; align-items: flex-start; gap: 4px; }
@@ -43,11 +43,10 @@
 .rule-row.is-replace { flex-wrap: wrap; }
 .rule-row.is-replace yakit-input { flex: 1 1 200px; }
 /* 叠加多套预设时：规则只能看，卡片上写明原因 */
-.stack-note { margin: 0 0 10px; }
+.stack-note { margin: 0; }
 
-/* 标题行右边：整理标签入口 + 匹配方式；放不下时换行，靠右排 */
-.rule-extra { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
-.rule-extra > * { flex: none; }
+.rule-card::part(body) { padding-top: 8px; padding-bottom: 8px; }
+.rule-extra { flex: none; }
 
 /* 规则列表底边的拖动条：拖动调整列表最多显示多高 */
 .rule-resize {
@@ -64,7 +63,7 @@
 .rule-resize::before { content: ''; position: absolute; inset: -8px -40px; }
 .rule-resize:hover, .rule-resize.dragging { background: var(--text-muted); }
 
-.rule-empty { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
+.rule-empty { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
 .rule-add { margin-top: 8px; }
 
 /* AI 辅助抽屉 */
@@ -74,7 +73,7 @@
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--divider);
-  background: color-mix(in srgb, var(--text-title) 3%, var(--card-bg));
+  background: color-mix(in oklab, var(--text-title) 3%, var(--card-bg));
 }
 .ai-rule code {
   display: block;
@@ -95,7 +94,9 @@
   border: 1px solid var(--divider);
 }
 
-.export-bar > #export-go { margin-left: auto; }
+#export-settings { margin-left: auto; }
+/* 没有改动时「更新预设」是禁用的，直接不显示 */
+#export-preset-save[disabled] { display: none; }
 .export-bar {
   display: flex;
   align-items: center;
@@ -111,8 +112,8 @@
   background-repeat: no-repeat;
   box-shadow: var(--card-shadow);
 }
+/* 卡片右上角的摘要和按钮：润色页在用 */
 .preview-extra { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.preview-floor { width: 96px; flex: none; }
 
 /* 放大查看导出预览的宽抽屉：顶部一行说明小字 + 看第几楼 */
 /* 这一行吸在抽屉顶部，跳到某一楼后也能接着改楼号 */
@@ -128,6 +129,7 @@
   background: var(--card-bg);
   border-bottom: 1px solid var(--divider);
 }
+.preview-floor { width: 96px; flex: none; }
 .preview-drawer-body > * { scroll-margin-top: 64px; }
 .preview-drawer-note { flex: 1; min-width: 0; margin: 0; }
 .preview-drawer-body .preview-empty { min-height: 160px; }
@@ -144,67 +146,63 @@
 /* 导出设置抽屉 */
 .drawer-section + .drawer-section { margin-top: 22px; }
 .drawer-section h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--text-title); }
-.drawer-rows > * { display: flex; padding: 8px 0; }
 /* minmax(0, 1fr)：两个输入框平分宽度，不会被内容撑出抽屉 */
 .range-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 6px; }
 .drawer-stack > * + * { margin-top: 10px; }
 
-/* HTML 注释：和上面的示例卡片隔开一点 */
-.comment-options { margin-top: 14px; }
-#comment-keep { margin-top: 10px; }
-/* 注意小字和开关的说明文字对齐（开关 38px + 间距 10px） */
-.comment-note { margin: 2px 0 0 48px; }
+/* 开关一行一个：文字在左，开关在右 */
+#export-drawer yakit-switch { display: flex; }
+#export-drawer yakit-switch::part(switch) {
+  flex: 1;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+}
+/* 二级开关：缩进一级，跟在「去掉 HTML 注释」下面 */
+.comment-keep { padding-left: 16px; }
 
-/* EPUB 章节：每章消息数和楼层输入框一样宽，章节标题收在折叠项里 */
-.epub-chapters { margin-top: 14px; }
+/* 每章消息数和楼层输入框一样宽 */
 .chapter-size { max-width: calc(50% - 5px); }
-#chapter-names { margin-top: 10px; border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }
 .chapter-name-list { display: grid; gap: 8px; }
 
-/* 带类别标注 / 仅正文 的小示例卡片 */
-.format-example {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--divider);
-  background: color-mix(in srgb, var(--text-title) 3%, var(--card-bg));
-}
-.format-example figcaption {
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.format-example pre {
-  margin: 0;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  color: var(--text-body);
-}
-
-/* 手机：不强求一屏，内容自然往下排 */
+/* 手机：不强求一屏，内容自然往下排，操作条吸底 */
 @media (max-width: 600px) {
-  /* 预览标题行放不下摘要：「导出设置」按钮留在标题右边，摘要小字换到标题下面一整行 */
-  .preview-card::part(header) { flex-wrap: wrap; row-gap: 4px; }
+  /* 润色页的摘要小字换到标题下面一整行 */
   .preview-extra { display: contents; }
   .export-summary { order: 1; flex-basis: 100%; }
-  /* 看第几楼放到摘要下面一行，不挤标题 */
-  .preview-extra .preview-floor { order: 2; width: 120px; --input-height: 34px; }
-  .rule-card::part(header) { flex-wrap: wrap; row-gap: 8px; }
-  .export-page { height: auto; min-height: 0; }
+  .export-page { min-height: 0; }
   .export-page > .preview-card { flex: none; }
   .preview-card::part(body) { max-height: 280px; }
+  /* 预设和导出按钮一行放不下时，按钮换到第二行 */
+  .export-page > .export-bar { flex-wrap: wrap; gap: 8px; }
+  /* 预设、存为预设、设置占一行，导出独占一行 */
+  .export-page .export-preset { flex: 1 1 120px; }
+  .export-page > .export-bar > #export-go { flex: 1 1 100%; }
+  #export-go::part(button) { width: 100%; }
+  /* 导出设置只留图标，名字由 aria-label 读出来 */
+  .export-settings-text { display: none; }
+  #export-settings::part(button) { gap: 0; width: var(--btn-height); padding: 0; }
 }
 
-/* 标签抽屉：识别楼层 + 嵌套结构 + 每个标签怎么处理；从底部上拉半页 */
-#tag-drawer { --drawer-height: 50dvh; }
-.tag-range { display: flex; align-items: center; gap: 8px; }
-.tag-range yakit-input { flex: 1 1 80px; min-width: 0; }
-.tag-range-to { flex: none; font-size: 13px; color: var(--text-muted); }
-.tag-range yakit-button { flex: none; }
+/* 触屏：拖动条上下各让出一点，能按的范围有 40px */
+@media (pointer: coarse) {
+  .rule-resize { margin: 18px auto; }
+  .rule-resize::before { inset: -18px -40px; }
+}
 
-.tag-tree { display: flex; flex-direction: column; margin: 4px 0 12px; }
+/* 标签抽屉：标签列表（嵌套结构 + 每个标签怎么处理）+ 找不到时用的折叠；从底部上拉半页 */
+#tag-drawer { --drawer-height: 50dvh; }
+.tag-tree { display: flex; flex-direction: column; }
+.tag-more { margin-top: 12px; border-top: 1px solid var(--divider); }
+.tag-more yakit-collapse + yakit-collapse { border-top: 1px solid var(--divider); }
+/* 识别范围、手动添加：输入框占满，按钮在行尾 */
+.tag-line { display: flex; align-items: center; gap: 8px; }
+.tag-line + .tag-line { margin-top: 8px; }
+.tag-line yakit-input { flex: 1 1 80px; min-width: 0; }
+.tag-line yakit-button { flex: none; }
+.tag-range-to { flex: none; font-size: 13px; color: var(--text-muted); }
+
 .tag-row {
   display: flex;
   align-items: center;
@@ -238,9 +236,9 @@
 .tag-row-fold[aria-expanded="false"]::before { transform: rotate(-45deg); }
 .tag-row-fold.is-empty { cursor: default; }
 .tag-row-fold.is-empty::before { content: none; }
-.tag-row-fold:not(.is-empty):hover { background: color-mix(in srgb, var(--text-title) 6%, transparent); color: var(--text-title); }
+.tag-row-fold:not(.is-empty):hover { background: color-mix(in oklab, var(--text-title) 6%, transparent); color: var(--text-title); }
 .tag-row-fold:focus { outline: none; }
-.tag-row-fold:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tag-row-fold:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 .tag-row-name {
   flex: 0 1 auto;
   min-width: 0;
@@ -254,13 +252,15 @@
 .tag-row-meta { flex: none; margin-right: auto; font-size: 12px; color: var(--text-muted); }
 .tag-row-action { flex: none; width: 116px; }
 
-.tag-manual { display: flex; align-items: center; gap: 8px; }
-.tag-manual yakit-input { flex: 1; min-width: 0; }
-.tag-manual yakit-button { flex: none; }
-.tag-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tag-footer { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; }
 
 @media (max-width: 600px) {
   /* 手机上放不下一行，处理方式换到名字下一行 */
   .tag-row { flex-wrap: wrap; gap: 4px 8px; min-height: 0; padding-top: 6px; padding-bottom: 6px; }
   .tag-row-action { width: 100%; }
+}
+
+/* 触屏：折叠箭头位置不变，点按范围扩到 40px */
+@media (pointer: coarse) {
+  .tag-row-fold:not(.is-empty) { width: 40px; height: 40px; margin: 0 -10px; }
 }

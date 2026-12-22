@@ -1,24 +1,48 @@
 /**
- * 「设置」页：主题（切换方式 + 主题选择）、导航栏位置、组件示例入口
+ * 「设置」页：各项的展开与提醒小圆点、主题、导航栏位置、报错记录、更新、组件示例入口
+ * （API 配置、助手、提示词、请求参数见 api.js；备份与恢复见 preset.js；更新公告见 notice.js）
  */
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  /* ---------- 设置页签上的提醒小圆点：展开哪一行就算看过哪一项 ----------
-   * 哪一项要点、看过时记成什么，都由弹窗外壳判断，这里只告诉它「用户看过了」
+  /* ---------- 提醒小圆点：展开哪一行就算看过哪一项 ----------
+   * 看过时记成什么由弹窗外壳判断并写进 localStorage，这里只告诉它「用户看过了」；
+   * 行上的圆点读同一份记录，和设置页签上的圆点一致
    */
   const tellAlerts = (extra = {}) => parent.postMessage({ type: 'yakit:alerts', ...extra }, '*');
+  const readSeen = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  let newVersion = '';   // 还没安装的新版本号，没有新版本时为空
 
-  /* ---------- 二级设置项：同一时间只展开一项 ---------- */
-  const settingItems = [...document.querySelectorAll('.settings-list yakit-collapse:not([link])')];
+  function syncDots() {
+    const latest = YaKitErrorLog.list()[0];
+    $('set-errors').toggleAttribute('dot', Boolean(latest) && Number(readSeen('yakit-error-seen') || 0) < latest.time);
+    $('set-update').toggleAttribute('dot', Boolean(newVersion) && readSeen('yakit-update-seen') !== newVersion);
+  }
+
+  // 新版本号取仓库公告的第一条，读不到就用当前版本号，和弹窗外壳的算法一样
+  async function readNewVersion() {
+    try {
+      const list = await parent.YaKitChat?.notice?.fetchNewer?.();
+      return list?.[0]?.version || parent.YaKitChat.version;
+    } catch {
+      return parent.YaKitChat.version;
+    }
+  }
+
+  /* ---------- 二级设置项：四组里同一时间只展开一项（里面嵌套的折叠项不算） ---------- */
+  const settingItems = [...document.querySelectorAll('.settings-list > yakit-collapse:not([link])')];
   settingItems.forEach((item) => item.addEventListener('toggle', (event) => {
-    if (event.detail.open) settingItems.forEach((other) => { if (other !== item) other.open = false; });
+    if (event.target === item && event.detail.open) settingItems.forEach((other) => { if (other !== item) other.open = false; });
   }));
   $('set-errors').addEventListener('toggle', (event) => {
-    if (event.detail.open) tellAlerts({ seen: 'error' });
+    if (!event.detail.open) return;
+    event.currentTarget.removeAttribute('dot');
+    tellAlerts({ seen: 'error' });
   });
   $('set-update').addEventListener('toggle', (event) => {
-    if (event.detail.open) tellAlerts({ seen: 'update' });
+    if (!event.detail.open) return;
+    event.currentTarget.removeAttribute('dot');
+    tellAlerts({ seen: 'update' });
   });
   $('set-demo').addEventListener('activate', () => $('demo-drawer').show());
   // 组件示例平时隐藏，开发时在控制台运行 localStorage.setItem('yakit-demo', 'on') 后刷新即可看到
@@ -73,7 +97,11 @@
     updateButton.setAttribute('loading', '');
     try {
       const { isUpToDate, canUpdate } = await service.checkUpdate();
-      tellAlerts({ updateAvailable: Boolean(canUpdate) && !isUpToDate });
+      const available = Boolean(canUpdate) && !isUpToDate;
+      tellAlerts({ updateAvailable: available });
+      if (!available) newVersion = '';
+      else if (!newVersion) readNewVersion().then((value) => { newVersion = value; syncDots(); });
+      syncDots();
       if (!canUpdate) setUpdateState('无法在线更新');
       else if (isUpToDate) {
         setUpdateState('已是最新', { canClick: true, action: 'check' });
@@ -189,6 +217,7 @@
     const list = YaKitErrorLog.list();
     $('set-errors').setAttribute('summary', list.length ? `最近 ${list.length} 条` : '没有报错');
     $('error-log-empty').hidden = list.length > 0;
+    $('error-log-note').hidden = list.length === 0;
     $('error-log-actions').hidden = list.length === 0;
     $('error-log').replaceChildren(...list.map((item) => {
       const row = document.createElement('div');
@@ -201,6 +230,7 @@
       detail.hidden = !item.detail;
       return row;
     }));
+    syncDots();
   }
 
   // 复制：用酒馆页面的剪贴板接口（面板 iframe 自己没有写剪贴板的权限），不行或 1 秒没反应时退回旧的复制方式
@@ -235,6 +265,7 @@
   window.addEventListener('yakit-error-log-change', renderErrorLog);
   window.addEventListener('storage', (event) => {
     if (event.key === 'yakit-error-log') renderErrorLog();
+    if (['yakit-error-seen', 'yakit-update-seen'].includes(event.key)) syncDots();
   });
   renderErrorLog();
 

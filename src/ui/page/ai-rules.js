@@ -5,9 +5,9 @@
  * ───────── 界面需要的业务接口（YaKitChat.exportUI）─────────
  *
  * 1. exportUI.getAiContext() → { apiName, model, usingMainApi, jailbreakName }
- *      抽屉顶部显示正则助手正在用的接口和破限词；jailbreakName 为 null 表示不使用
+ *      抽屉顶部显示 AI 辅助正在用的接口和破限词；jailbreakName 为 null 表示不使用
  * 2. exportUI.suggestRules({ request, mode, rules, keepRules, replaceRules }) → { rules: [{ rule, explanation, action }] }
- *      request 是用户的描述，mode 是界面正在看的那一组，rules 是删除组、keepRules 是保留组现有规则
+ *      request 是用户的描述，mode 固定传 'delete'（AI 没写明归哪一组时按删除算），rules 是删除组、keepRules 是保留组现有规则
  *      action 为 'delete' / 'keep'，表示这条规则该进哪一组；失败 reject 中文原因
  *
  * 关掉抽屉或整个弹窗时生成照常进行：结果留在抽屉里，再打开就能看到，并弹提示告知（弹窗关着时用酒馆自己的提示）。
@@ -22,8 +22,7 @@
   const available = () => typeof service()?.suggestRules === 'function' && typeof service()?.getAiContext === 'function';
   const page = () => window.YaKitExportPage;
 
-  const ACTION_LABELS = { delete: '删除组', keep: '保留组' };
-  const MODE_NOTE = 'AI 按你的描述判断每条规则进删除组还是保留组。<br>添加时自动放进对应的那一组；替换组的规则要自己写。';
+  const ACTION_LABELS = { delete: '删除', keep: '只保留' };
   const CHAT_NOTES = { none: '先在酒馆里打开一个聊天', unavailable: '文本导出还没接入' };
   const TYPE_LABELS = { ai: 'AI', user: '用户', system: '系统' };
   const ALERT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>';
@@ -94,8 +93,6 @@
   }
 
   function open() {
-    const state = page()?.getState();
-    $('ai-mode-note').innerHTML = MODE_NOTE;
     showError('');
     syncGenerate();
     renderContext();
@@ -154,7 +151,7 @@
       item.querySelector('.preview-meta').textContent = `第 ${message.floor} 楼 · ${TYPE_LABELS[message.type] || ''}${message.name ? ` · ${message.name}` : ''}`;
       const text = item.querySelector('.preview-text');
       text.classList.toggle('is-empty', !message.text);
-      text.textContent = message.text || '（匹配后为空）';
+      text.textContent = message.text || '（清理后为空）';
       return item;
     }));
   }
@@ -168,7 +165,7 @@
     $('ai-request').setAttribute('disabled', '');
     showError('');
     try {
-      const result = await service().suggestRules({ request, mode: state.mode === 'keep' ? 'keep' : 'delete',
+      const result = await service().suggestRules({ request, mode: 'delete',
         rules: [...(state.rules || [])], keepRules: [...(state.keepRules || [])],
         replaceRules: (state.replaceRules || []).map(({ find, to }) => ({ find, to })) });
       if (runToken !== token) return;

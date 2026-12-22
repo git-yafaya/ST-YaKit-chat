@@ -1,5 +1,5 @@
 /**
- * 设置页里的 API 部分（原「API 管理」页）：副 API 配置 + 助手接口 + 请求参数 + 固定提示词（只管界面，数据、校验和连接都交给业务层）
+ * 设置页里的 AI 部分：API 配置 + 助手 + 提示词 + 请求参数（只管界面，数据、校验和连接都交给业务层）
  *
  * ───────── 界面需要的业务接口（YaKitChat，界面通过 parent.YaKitChat 调用）─────────
  *
@@ -9,47 +9,49 @@
  *
  *  1. apiUI.listProfiles() → [{ id, name, url, model, provider, resolvedProvider: 'openai' | 'local' }]（不含密钥）
  *  2. apiUI.getProfile(id) → profile
- *  3. apiUI.getActiveProfileId() → id | null           null 表示用主 API（跟随ST）
+ *  3. apiUI.getActiveProfileId() → id | null           默认的那个配置；null 表示用主 API（跟随ST）
  *  4. apiUI.activateProfile(id | null)
  *  5. apiUI.checkProfile(draft) → { errors: { name?, url?, model? }, warnings: { url?, key? } }   值是中文提示
  *  6. apiUI.saveProfile(draft) → 保存后的 profile      没有 id 新建，有 id 更新；有错误时 reject
  *  7. apiUI.duplicateProfile(id) → 新 profile          名字为「原名 副本」
- *  8. apiUI.removeProfile(id)                          删掉正在用的配置时回到主 API
+ *  8. apiUI.removeProfile(id)                          删掉默认的配置时回到主 API
  *  9. apiUI.testConnection(draft) → { message }        用抽屉里填写的内容试连，失败 reject 中文原因
  * 10. apiUI.fetchModels(draft) → string[]
  *
- * 自定义提示词：破限词（jailbreak）、正则助手（regex）、润色助手（polish）三类，每类是一个提示词库，
+ * 提示词：破限词（jailbreak）、润色（polish）、AI 辅助（regex）三类，每类是一个提示词库，
  *   各自可以存好几条、选一条在用；每类有一条内置的默认提示词，可以改、可以「恢复默认」，但不能删。
  *   prompt 的形状：{ id, name, target: 'system' | 'user', text, builtin: boolean }
- *   破限词单独作为 system 消息发送，正文为空时这次不发；正则、润色的正文是 user 消息开头的规则，
- *   后面由程序接上本次任务材料和输出格式。
  *
  * 11. apiUI.listPrompts(kind) → [prompt]，按加入顺序
  * 12. apiUI.getActivePromptId(kind) → id | null；apiUI.activatePrompt(kind, id) → id
  * 13. apiUI.checkPrompt(kind, draft) → { errors: { name?, text? } }   draft 为 { id?, name, text }
  * 14. apiUI.savePrompt(kind, draft) → 保存后的 prompt（不带 id 就是新建）
  * 15. apiUI.duplicatePrompt(kind, id) → 复制出来的 prompt；apiUI.removePrompt(kind, id) → true（内置那条 reject）
- * 16. apiUI.listCorePrompts() → [{ id: kind, name, target, text, defaultText, modified }]
- *      每一类正在用的那条；界面只用它的 defaultText 做「恢复默认」，和 modified 做行尾状态
- *      这些函数没全提供时，卡片照样显示，摘要写「还没接入」，不能点开编辑
+ * 16. apiUI.listCorePrompts() → [{ id: kind, defaultText, … }]    界面只用每一类的 defaultText
+ *      这些函数没全提供时不显示「提示词」这一项
  *
- * 助手（kind 为 'regex' 正则助手 | 'polish' 润色助手）：只选接口，profile 取值 'follow' 跟随使用中 / 'main' 主 API / 具体配置 id
+ * 助手（kind 为 'polish' 润色 | 'regex' AI 辅助）
  *
- *   sampling 的形状：{ temperature, topP, topK, frequencyPenalty, presencePenalty }，每项是数字或 null（null = 不设置，请求里不带）
+ *   assistant 的形状：{ profile, jailbreak, rules, sampling }
+ *     profile：'follow' 用默认的配置 / 'main' 主 API / 具体配置 id
+ *     jailbreak：'follow' 用默认的破限词 / 'none' 不使用 / 具体 id
+ *     rules：'follow' 用提示词列表里选的那条 / 具体 id（以前单独指定过的，界面不再提供入口，在提示词列表里换一条就回到 'follow'）
+ *     sampling：{ temperature, topP, topK, frequencyPenalty, presencePenalty }，每项是数字或 null（null = 不设置，请求里不带）
  *
- * 18. apiUI.getAssistant(kind) → { profile, sampling }
- * 19. apiUI.setAssistant(kind, patch) → 保存后的完整对象   patch 为 { profile } 或 { sampling: { 某一项: 数字 | null } }
- *     apiUI.resetAssistant(kind) → 保存后的完整对象     回到默认：跟随使用中，正则助手温度 0.8、润色助手 0.95，其他不设置；每个助手各自重置
- *      数值不合法时 reject，message 是中文原因，界面显示在对应输入框下方
- *      两个函数都提供时才显示助手卡片；「跟随使用中（…）」的名字由界面用 listProfiles / getActiveProfileId 自己算
+ * 17. apiUI.getAssistant(kind) → assistant
+ * 18. apiUI.setAssistant(kind, patch) → 保存后的 assistant   patch 只写要改的项，sampling 可以只写某几个参数；
+ *      数值不合法时 reject，界面把原因显示在对应输入框下方
+ * 19. apiUI.resetAssistant(kind) → 全部恢复默认后的 assistant；界面只用它拿默认参数，其他选择会写回去
+ *      前两个函数都提供时才显示「助手」
  *
- * 参数（所有 AI 请求共用）
+ * 请求参数（所有 AI 请求共用）
  *
- * 21. apiUI.getRequestSettings() → { timeoutSeconds, retries, maxTokens }     retries 为 0–3
- * 22. apiUI.setRequestSettings(patch) → 保存后的完整对象；值不合法时 reject 中文原因
- *      两个函数都提供时才显示参数卡片
+ * 20. apiUI.getRequestSettings() → { timeoutSeconds, retries, maxTokens }     retries 为 0–3
+ * 21. apiUI.setRequestSettings(patch) → 保存后的完整对象；值不合法时 reject 中文原因
+ *      两个函数都提供时才显示「请求参数」
  *
- * 没提供 apiUI 时，显示「API 管理还没接入」。
+ * 没提供 apiUI 时，显示「API 配置还没接入」。
+ * 监听 window 事件 yakit-restore（从备份恢复完成，preset.js 发出）重新读取。
  */
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -60,15 +62,9 @@
     { action: 'duplicate', label: '复制', icon: '../icons/copy.svg' },
     { action: 'delete', label: '删除', icon: '../icons/trash.svg' },
   ];
-  // 固定提示词在编辑抽屉里的说明：只有通用破限词显示
-  const PROMPT_NOTES = {
-    jailbreak: '作为 system 消息放在最前面发送；正文空着时这次就不发破限词。',
-    regex: '正文会放在 user 消息开头，后面由程序接上本次的材料和输出格式。',
-    polish: '正文放在 system 消息里，程序在后面接上材料说明和输出格式；每次的原文和材料放在 user 消息。',
-  };
+  const ASSISTANT_NAMES = { regex: 'AI 辅助', polish: '润色' };
   let profiles = [];
   let activeProfileId = null;
-  let prompts = [];
   let busy = false;
 
   const showError = (error, fallback) => YaKitToast.show(error?.message || fallback, 'danger');
@@ -105,38 +101,20 @@
       activeProfileId = null;
     }
     renderProfiles();
-    loadAssistants();
   }
 
-  /* ---------- 折叠项：行尾灰字写当前状态 ---------- */
-
-  let assistantSummary = null;
-
-  function renderEntries() {
-    const available = Boolean(service());
-    const active = profiles.find((profile) => profile.id === activeProfileId);
-    $('api-entry-profiles').setAttribute('summary', available ? (active?.name || '主 API（跟随ST）') : '还没接入');
-    $('api-entry-prompts').hidden = !available;
-    // 行尾写三类里有几类不是用的默认那条
-    const custom = prompts.filter((prompt) => prompt.modified).length;
-    $('api-entry-prompts').setAttribute('summary', custom ? `自定义 ${custom} 类` : '默认');
-    $('api-entry-assistants').hidden = $('assistant-card').hidden;
-    if (assistantSummary) {
-      const follow = Object.values(assistantSummary).every((item) => item?.profile === 'follow');
-      $('api-entry-assistants').setAttribute('summary', follow ? '跟随使用中' : '已单独选接口');
-    }
-    $('api-entry-request').hidden = $('request-card').hidden;
-    const timeout = $('request-timeout').value;
-    const retries = Number($('request-retries').value);
-    $('api-entry-request').setAttribute('summary', `${timeout || 360} 秒 · ${retries ? `重试 ${retries} 次` : '不重试'}`);
+  // 改过配置或提示词后全部重读：助手里的「默认（…）」要跟着变
+  async function refresh() {
+    await Promise.all([loadProfiles(), loadPrompts()]);
+    await loadAssistants();
   }
 
   function renderProfiles() {
     const available = Boolean(service());
     $('api-actions').hidden = !available;
     $('api-unavailable').hidden = available;
-    $('prompt-card').hidden = !available;
-    renderEntries();
+    const active = profiles.find((profile) => profile.id === activeProfileId);
+    $('api-entry-profiles').setAttribute('summary', available ? (active?.name || '主 API（跟随ST）') : '还没接入');
     if (!available) {
       $('api-list').replaceChildren();
       return;
@@ -157,10 +135,9 @@
       onAction: (action) => onProfileAction(profile, action),
     }));
     [mainRow, ...rows].forEach((row) => {
-      if (row.classList.contains('is-active')) row.tools.innerHTML = '<span class="choice-state">使用中</span>';
+      if (row.classList.contains('is-active')) row.tools.innerHTML = '<span class="choice-state">默认</span>';
     });
     $('api-list').replaceChildren(mainRow, ...rows);
-    renderEntries();
   }
 
   async function activateProfile(id) {
@@ -168,12 +145,12 @@
       try {
         await service().activateProfile(id);
         const profile = profiles.find((item) => item.id === id);
-        YaKitToast.show(`已切换到「${profile ? profile.name : '主 API'}」`, 'success');
+        YaKitToast.show(`已把「${profile ? profile.name : '主 API'}」设为默认`, 'success');
       } catch (error) {
-        showError(error, '切换 API 配置失败');
+        showError(error, '设置默认配置失败');
       }
     });
-    await loadProfiles();
+    await refresh();
   }
 
   async function onProfileAction(profile, action) {
@@ -200,7 +177,7 @@
       const ok = await YaKitModal.confirm({
         title: '删除 API 配置？',
         message: profile.id === activeProfileId
-          ? `「${profile.name}」正在使用，删除后回到主 API。删除后不能找回。`
+          ? `「${profile.name}」是默认配置，删除后改用主 API。删除后不能找回。`
           : `删除「${profile.name}」后不能找回。`,
         confirmText: '删除',
       });
@@ -214,7 +191,7 @@
         }
       });
     }
-    await loadProfiles();
+    await refresh();
   }
 
   /* ---------- API 配置抽屉 ---------- */
@@ -375,31 +352,28 @@
     }
     await run(button, async () => {
       try {
+        const isNew = !editingId;
         const saved = await service().saveProfile(profileDraft());
         $('api-drawer').close();
-        YaKitToast.show(`已保存「${saved?.name || $('api-name').value.trim()}」`, 'success');
+        if (isNew) await service().activateProfile(saved.id);
+        YaKitToast.show(isNew ? '已保存并设为默认' : `已保存「${saved.name}」`, 'success');
       } catch (error) {
         showError(error, '保存 API 配置失败');
       }
     });
-    await loadProfiles();
+    await refresh();
   });
 
   $('api-create').addEventListener('click', () => openProfileDrawer());
 
-  /* ---------- 自定义提示词：破限词 / 正则助手 / 润色助手，每类一个库 ---------- */
+  /* ---------- 提示词：破限词 / 润色 / AI 辅助，每类一个库 ---------- */
 
-  const PROMPT_KINDS = [
-    { kind: 'jailbreak', label: '破限词' },
-    { kind: 'regex', label: '正则助手' },
-    { kind: 'polish', label: '润色助手' },
-  ];
+  const PROMPT_NAMES = { jailbreak: '破限词', polish: '润色提示词', regex: 'AI 辅助提示词' };
   const PROMPT_API = ['listPrompts', 'getActivePromptId', 'activatePrompt', 'savePrompt', 'removePrompt', 'listCorePrompts'];
-  const hasCorePrompts = () => PROMPT_API.every((name) => typeof service()?.[name] === 'function');
+  const hasPrompts = () => PROMPT_API.every((name) => typeof service()?.[name] === 'function') && hasAssistants();
 
   let promptKind = 'jailbreak';
-  let promptItems = [];
-  let promptActiveId = null;
+  let promptLibs = {};       // 每一类：{ items, libraryId 库里选中的, activeId 实际生效的 }
   let promptDefaults = {};   // 每一类的默认正文，用于「恢复默认」
 
   const promptSummary = (prompt) => {
@@ -407,71 +381,85 @@
     return text || (prompt.target === 'system' ? '空着，不发送' : '还没写正文');
   };
 
+  async function readPromptLib(kind) {
+    const api = service();
+    const [items, libraryId, assistant] = await Promise.all([
+      api.listPrompts(kind),
+      api.getActivePromptId(kind),
+      kind === 'jailbreak' ? null : api.getAssistant(kind),
+    ]);
+    // 以前给助手单独指定过一条的，生效的是指定的那条
+    const wanted = assistant && assistant.rules !== 'follow' ? assistant.rules : libraryId;
+    const active = items.find((item) => item.id === wanted)
+      ?? (assistant ? items.find((item) => item.builtin) : null);
+    return { items, libraryId, activeId: active?.id ?? null };
+  }
+
   async function loadPrompts() {
-    if (!hasCorePrompts()) {
-      promptItems = [];
-      renderPrompts();
-      return;
-    }
+    $('api-entry-prompts').hidden = !hasPrompts();
+    if (!hasPrompts()) return;
     try {
-      const [list, activeId, core] = await Promise.all([
-        service().listPrompts(promptKind),
-        service().getActivePromptId(promptKind),
-        service().listCorePrompts(),
-      ]);
-      promptItems = Array.isArray(list) ? list : [];
-      promptActiveId = activeId ?? null;
-      prompts = Array.isArray(core) ? core : [];
-      promptDefaults = Object.fromEntries(prompts.map((item) => [item.id, item.defaultText]));
+      const kinds = Object.keys(PROMPT_NAMES);
+      const [core, ...libs] = await Promise.all([service().listCorePrompts(), ...kinds.map(readPromptLib)]);
+      promptLibs = Object.fromEntries(kinds.map((kind, index) => [kind, libs[index]]));
+      promptDefaults = Object.fromEntries(core.map((item) => [item.id, item.defaultText]));
     } catch (error) {
       YaKitErrorLog.warn('读取提示词失败', error);
-      promptItems = [];
-      prompts = [];
+      promptLibs = {};
     }
     renderPrompts();
   }
 
   function renderPrompts() {
-    const available = hasCorePrompts();
-    $('prompt-actions').hidden = !available;
-    if (!available) {
-      $('prompt-list').replaceChildren(...PROMPT_KINDS.map(({ label }) => {
-        const row = YaKitChoice.row({ name: label, summary: '还没接入' });
-        row.querySelector('.choice-main').disabled = true;
-        return row;
-      }));
-      return;
-    }
-    $('prompt-list').replaceChildren(...promptItems.map((prompt) => {
-      const actions = [{ action: 'edit', label: '编辑', icon: '../icons/edit.svg' },
-        { action: 'duplicate', label: '复制', icon: '../icons/copy.svg' }];
-      // 内置那条是每一类的底子，不能删
-      if (!prompt.builtin) actions.push({ action: 'delete', label: '删除', icon: '../icons/trash.svg' });
+    const { items = [], activeId } = promptLibs[promptKind] || {};
+    $('prompt-list').replaceChildren(...items.map((prompt) => {
       const row = YaKitChoice.row({
         name: prompt.name,
         summary: promptSummary(prompt),
-        active: prompt.id === promptActiveId,
+        active: prompt.id === activeId,
         onPick: () => usePrompt(prompt),
-        actions,
+        // 内置那条是每一类的底子，不能删
+        actions: prompt.builtin ? ROW_ACTIONS.filter(({ action }) => action !== 'delete') : ROW_ACTIONS,
         onAction: (action) => onPromptAction(prompt, action),
       });
-      if (prompt.id === promptActiveId) row.tools.innerHTML = '<span class="choice-state">使用中</span>';
+      if (prompt.id === activeId) {
+        row.tools.innerHTML = `<span class="choice-state">${promptKind === 'jailbreak' ? '默认' : '使用中'}</span>`;
+      }
       return row;
     }));
-    renderEntries();
+    // 行尾写三类里有几类用的不是自带的那条原文
+    const custom = Object.entries(promptLibs).filter(([kind, lib]) => {
+      const active = lib.items.find((item) => item.id === lib.activeId);
+      return active && (!active.builtin || active.text !== promptDefaults[kind]);
+    }).length;
+    $('api-entry-prompts').setAttribute('summary', custom ? `自定义 ${custom} 类` : '默认');
+  }
+
+  // 选中一条并保证立刻生效：助手以前单独指定过别的提示词时，改回跟着列表走
+  async function applyPrompt(kind, id) {
+    await service().activatePrompt(kind, id);
+    if (kind !== 'jailbreak') await service().setAssistant(kind, { rules: 'follow' });
   }
 
   async function usePrompt(prompt) {
-    if (busy || prompt.id === promptActiveId) return;
+    if (busy) return;
     await run(null, async () => {
       try {
-        await service().activatePrompt(promptKind, prompt.id);
-        YaKitToast.show(`已换成「${prompt.name}」`, 'success');
+        await applyPrompt(promptKind, prompt.id);
+        YaKitToast.show(promptKind === 'jailbreak' ? `已把「${prompt.name}」设为默认` : `已换成「${prompt.name}」`, 'success');
       } catch (error) {
         showError(error, '切换提示词失败');
       }
     });
-    await loadPrompts();
+    await refresh();
+  }
+
+  // 删掉生效的那条之后会用哪条：单独指定的退回库里选中的，库里选中的退回内置那条；破限词没有退路，就是不使用
+  function nextPromptText(prompt) {
+    const { items, libraryId } = promptLibs[promptKind];
+    const next = items.find((item) => item.id === libraryId && item.id !== prompt.id)
+      ?? (promptKind === 'jailbreak' ? null : items.find((item) => item.builtin));
+    return next ? `删除后换成「${next.name}」` : '删除后默认不使用破限词';
   }
 
   async function onPromptAction(prompt, action) {
@@ -484,12 +472,12 @@
           showError(error, '复制提示词失败');
         }
       });
-      return loadPrompts();
+      return refresh();
     }
     const ok = await YaKitModal.confirm({
       title: '删除提示词？',
-      message: prompt.id === promptActiveId
-        ? `「${prompt.name}」正在使用，删除后会换回默认那条。删除后不能找回。`
+      message: prompt.id === promptLibs[promptKind].activeId
+        ? `「${prompt.name}」正在使用，${nextPromptText(prompt)}。删除后不能找回。`
         : `删除「${prompt.name}」后不能找回。`,
       confirmText: '删除',
     });
@@ -502,12 +490,12 @@
         showError(error, '删除提示词失败');
       }
     });
-    return loadPrompts();
+    return refresh();
   }
 
   $('prompt-kind').addEventListener('change', (event) => {
     promptKind = event.detail.value;
-    loadPrompts();
+    renderPrompts();
   });
   $('prompt-create').addEventListener('click', () => openPromptDrawer(null));
 
@@ -518,10 +506,10 @@
   function openPromptDrawer(prompt) {
     if (busy) return;
     editingPrompt = prompt;
-    const label = PROMPT_KINDS.find((item) => item.kind === promptKind)?.label || '提示词';
-    $('prompt-drawer').setAttribute('title', prompt ? `编辑${label}` : `新建${label}`);
-    $('prompt-target-note').innerHTML = PROMPT_NOTES[promptKind] || '';
-    $('prompt-target-note').hidden = !PROMPT_NOTES[promptKind];
+    $('prompt-drawer').setAttribute('title', `${prompt ? '编辑' : '新建'}${PROMPT_NAMES[promptKind]}`);
+    $('prompt-target-note').textContent = promptKind === 'jailbreak'
+      ? '放在最前面发给 AI，正文空着就不发。'
+      : '只写要求就行，原文和回复格式会自动加在后面。';
     $('prompt-name').value = prompt?.name ?? '';
     $('prompt-name').removeAttribute('error');
     $('prompt-text').value = prompt?.text ?? '';
@@ -558,14 +546,14 @@
         if (errors?.name || errors?.text) return;
         const saved = await service().savePrompt(promptKind, draft);
         // 新建的直接用起来，省一步
-        if (!editingPrompt && saved?.id) await service().activatePrompt(promptKind, saved.id);
+        if (!editingPrompt) await applyPrompt(promptKind, saved.id);
         $('prompt-drawer').close();
-        YaKitToast.show(editingPrompt ? '已保存' : `已添加「${saved?.name || draft.name}」`, 'success');
+        YaKitToast.show(editingPrompt ? '已保存' : (promptKind === 'jailbreak' ? '已保存并设为默认' : '已保存并启用'), 'success');
       } catch (error) {
         $('prompt-text').setAttribute('error', error?.message || '保存提示词失败');
       }
     });
-    await loadPrompts();
+    await refresh();
   });
 
   $('prompt-drawer-reset').addEventListener('click', async () => {
@@ -582,106 +570,70 @@
     syncResetButton();
   });
 
-  /* ---------- 助手：各个 AI 功能用哪个接口 ---------- */
+  /* ---------- 助手：润色和 AI 辅助共用一份控件，看哪个就填哪个的值 ---------- */
 
-  const ASSISTANT_NAMES = { regex: '正则助手', polish: '润色助手' };
   const hasAssistants = () => ['getAssistant', 'setAssistant'].every((name) => typeof service()?.[name] === 'function');
+  const samplingInputs = [...document.querySelectorAll('#assistant-sampling yakit-input')];
+  let assistantKind = 'polish';
   let assistantToken = 0;
 
+  function fillSelect(select, options, value) {
+    select.replaceChildren(...options.map(([optionValue, label]) => new Option(label, optionValue)));
+    // 找不到的 id（比如刚被删掉）按默认显示
+    select.value = options.some(([optionValue]) => optionValue === value) ? value : 'follow';
+  }
+
+  // 用到配置和提示词的名字，要在 loadProfiles、loadPrompts 之后调用
   async function loadAssistants() {
-    const card = $('assistant-card');
-    card.hidden = !hasAssistants();
-    renderEntries();
-    if (card.hidden) return;
-    const api = service();
+    $('api-entry-assistants').hidden = !hasAssistants();
+    if (!hasAssistants()) return;
     const token = ++assistantToken;
-    let data;
+    let assistants;
     try {
-      const [profileList, activeProfile, regex, polish, jailbreaks, jailbreakActive,
-        regexRules, regexActive, polishRules, polishActive] = await Promise.all([
-        api.listProfiles(),
-        api.getActiveProfileId(),
-        api.getAssistant('regex'),
-        api.getAssistant('polish'),
-        api.listPrompts('jailbreak'),
-        api.getActivePromptId('jailbreak'),
-        api.listPrompts('regex'),
-        api.getActivePromptId('regex'),
-        api.listPrompts('polish'),
-        api.getActivePromptId('polish'),
-      ]);
-      data = {
-        profileList: Array.isArray(profileList) ? profileList : [],
-        activeProfile,
-        current: { regex, polish },
-        jailbreaks: { items: Array.isArray(jailbreaks) ? jailbreaks : [], activeId: jailbreakActive },
-        rules: {
-          regex: { items: Array.isArray(regexRules) ? regexRules : [], activeId: regexActive },
-          polish: { items: Array.isArray(polishRules) ? polishRules : [], activeId: polishActive },
-        },
-      };
+      const [polish, regex] = await Promise.all([service().getAssistant('polish'), service().getAssistant('regex')]);
+      assistants = { polish, regex };
     } catch (error) {
       YaKitErrorLog.warn('读取助手配置失败', error);
       return;
     }
     if (token !== assistantToken) return;
-    assistantSummary = data.current;
-    renderEntries();
-    const follow = data.profileList.find((item) => item.id === data.activeProfile)?.name || '主 API';
-    const options = [
-      ['follow', `跟随使用中（${follow}）`],
+    const untouched = Object.values(assistants).every((item) => item.profile === 'follow' && item.jailbreak === 'follow');
+    $('api-entry-assistants').setAttribute('summary', untouched ? '默认' : '已单独设置');
+
+    const { profile, jailbreak, sampling } = assistants[assistantKind];
+    const defaultProfile = profiles.find((item) => item.id === activeProfileId)?.name || '主 API';
+    fillSelect($('assistant-profile'), [
+      ['follow', `默认（${defaultProfile}）`],
       ['main', '主 API（跟随ST）'],
-      ...data.profileList.map((item) => [item.id, item.name]),
-    ];
-    // 采样参数：空着就是不设置；正在输入的框不覆盖
-    document.querySelectorAll('#assistant-card .sampling-grid').forEach((gridEl) => {
-      const sampling = data.current[gridEl.dataset.kind]?.sampling || {};
-      gridEl.querySelectorAll('yakit-input').forEach((input) => {
-        if (input.matches(':focus-within')) return;
-        const value = sampling[input.dataset.param];
-        input.value = value === null || value === undefined ? '' : String(value);
-      });
-    });
-    document.querySelectorAll('#assistant-card yakit-select[data-kind]').forEach((select) => {
-      const value = data.current[select.dataset.kind]?.profile;
-      select.replaceChildren(...options.map(([optionValue, label]) => new Option(label, optionValue)));
-      // 找不到的 id（比如刚被删掉）按跟随使用中显示
-      select.value = options.some(([optionValue]) => optionValue === value) ? value : 'follow';
-    });
+      ...profiles.map((item) => [item.id, item.name]),
+    ], profile);
 
-    // 破限词：可以跟随「自定义提示词」里正在用的那条，也可以指定一条或不用
-    const nameOf = (group) => group.items.find((item) => item.id === group.activeId)?.name || '没选';
-    document.querySelectorAll('#assistant-card yakit-select[data-jailbreak]').forEach((select) => {
-      const kind = select.dataset.jailbreak;
-      const list = [
-        ['follow', `跟随使用中（${nameOf(data.jailbreaks)}）`],
-        ['none', '不使用'],
-        ...data.jailbreaks.items.map((item) => [item.id, item.name]),
-      ];
-      const value = data.current[kind]?.jailbreak;
-      select.replaceChildren(...list.map(([optionValue, label]) => new Option(label, optionValue)));
-      select.value = list.some(([optionValue]) => optionValue === value) ? value : 'follow';
-    });
+    const { items = [], libraryId } = promptLibs.jailbreak || {};
+    const defaultJailbreak = items.find((item) => item.id === libraryId)?.name || '不使用';
+    fillSelect($('assistant-jailbreak'), [
+      ['follow', `默认（${defaultJailbreak}）`],
+      ['none', '不使用'],
+      ...items.map((item) => [item.id, item.name]),
+    ], jailbreak);
 
-    // 提示词：这个助手自己那一类里的哪一条
-    document.querySelectorAll('#assistant-card yakit-select[data-rules]').forEach((select) => {
-      const kind = select.dataset.rules;
-      const group = data.rules[kind];
-      const list = [
-        ['follow', `跟随使用中（${nameOf(group)}）`],
-        ...group.items.map((item) => [item.id, item.name]),
-      ];
-      const value = data.current[kind]?.rules;
-      select.replaceChildren(...list.map(([optionValue, label]) => new Option(label, optionValue)));
-      select.value = list.some(([optionValue]) => optionValue === value) ? value : 'follow';
+    // 空着就是不设置；正在输入的框不覆盖
+    samplingInputs.forEach((input) => {
+      if (input.matches(':focus-within')) return;
+      input.value = String(sampling?.[input.dataset.param] ?? '');
     });
   }
 
+  $('assistant-kind').addEventListener('change', (event) => {
+    assistantKind = event.detail.value;
+    samplingInputs.forEach((input) => input.removeAttribute('error'));
+    loadAssistants();
+  });
+
   // 采样参数：输完离开输入框保存，清空就是不设置
-  document.querySelectorAll('#assistant-card .sampling-grid yakit-input').forEach((input) => {
+  samplingInputs.forEach((input) => {
     input.addEventListener('input', () => input.removeAttribute('error'));
     input.addEventListener('change', async () => {
-      const kind = input.closest('.sampling-grid').dataset.kind;
+      const kind = assistantKind;
       const text = input.value.trim();
       const value = text === '' ? null : Number(text);
       if (value !== null && !Number.isFinite(value)) {
@@ -691,21 +643,21 @@
       try {
         await service().setAssistant(kind, { sampling: { [input.dataset.param]: value } });
         input.removeAttribute('error');
-        YaKitToast.show(`已保存${ASSISTANT_NAMES[kind]}`, 'success');
+        YaKitToast.show(`已保存「${ASSISTANT_NAMES[kind]}」的设置`, 'success');
       } catch (error) {
-        input.setAttribute('error', error?.message || '保存失败');
+        // 保存途中切到了另一个助手，输入框里已经是别人的值，改用提示消息
+        if (kind === assistantKind) input.setAttribute('error', error?.message || '保存失败');
+        else showError(error, '保存失败');
       }
     });
   });
 
-  // 三个下拉分别存接口、破限词、这个助手用的提示词
-  document.querySelectorAll('#assistant-card yakit-select').forEach((select) => {
-    const field = select.dataset.kind ? 'profile' : (select.dataset.jailbreak ? 'jailbreak' : 'rules');
-    const kind = select.dataset.kind || select.dataset.jailbreak || select.dataset.rules;
+  [$('assistant-profile'), $('assistant-jailbreak')].forEach((select) => {
     select.addEventListener('change', async (event) => {
+      const kind = assistantKind;
       try {
-        await service().setAssistant(kind, { [field]: event.detail.value });
-        YaKitToast.show(`已保存${ASSISTANT_NAMES[kind]}`, 'success');
+        await service().setAssistant(kind, { [select.dataset.field]: event.detail.value });
+        YaKitToast.show(`已保存「${ASSISTANT_NAMES[kind]}」的设置`, 'success');
       } catch (error) {
         showError(error, '保存助手失败');
       }
@@ -713,36 +665,41 @@
     });
   });
 
-  // 重置：这个助手回到默认设置
-  document.querySelectorAll('#assistant-card [data-reset]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const kind = button.dataset.reset;
-      if (typeof service()?.resetAssistant !== 'function') return;
-      button.setAttribute('loading', '');
-      try {
-        await service().resetAssistant(kind);
-        document.querySelectorAll(`#assistant-card .sampling-grid[data-kind="${kind}"] yakit-input`).forEach((input) => input.removeAttribute('error'));
-        YaKitToast.show(`${ASSISTANT_NAMES[kind]}已恢复默认设置`, 'success');
-      } catch (error) {
-        showError(error, '重置助手失败');
-      } finally {
-        button.removeAttribute('loading');
-      }
-      loadAssistants();
-    });
+  // 只重置「高级」里的参数：接口、破限词和提示词的选择原样写回，免得用户没察觉就被换掉
+  $('assistant-reset').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const kind = assistantKind;
+    button.setAttribute('loading', '');
+    try {
+      const { profile, jailbreak, rules } = await service().getAssistant(kind);
+      await service().resetAssistant(kind);
+      await service().setAssistant(kind, { profile, jailbreak, rules });
+      samplingInputs.forEach((input) => input.removeAttribute('error'));
+      YaKitToast.show(`「${ASSISTANT_NAMES[kind]}」的参数已恢复默认`, 'success');
+    } catch (error) {
+      showError(error, '重置参数失败');
+    } finally {
+      button.removeAttribute('loading');
+    }
+    loadAssistants();
   });
 
-  /* ---------- 参数：超时时间、自动重试次数、最大输出 ---------- */
+  /* ---------- 请求参数：超时时间、自动重试次数、最大输出 ---------- */
 
   const hasRequestSettings = () => ['getRequestSettings', 'setRequestSettings'].every((name) => typeof service()?.[name] === 'function');
   // 数字输入框：字段 → 输入框 id；saved 记着已保存的值，没改动就不保存
   const numberFields = { timeoutSeconds: 'request-timeout', maxTokens: 'request-max-tokens' };
   const saved = {};
 
+  function renderRequestSummary() {
+    const retries = Number($('request-retries').value);
+    $('api-entry-request').setAttribute('summary',
+      `${$('request-timeout').value || 360} 秒 · ${retries ? `重试 ${retries} 次` : '不重试'}`);
+  }
+
   async function loadRequestSettings() {
-    $('request-card').hidden = !hasRequestSettings();
-    renderEntries();
-    if ($('request-card').hidden) return;
+    $('api-entry-request').hidden = !hasRequestSettings();
+    if (!hasRequestSettings()) return;
     try {
       const settings = await service().getRequestSettings();
       for (const [field, id] of Object.entries(numberFields)) {
@@ -752,26 +709,26 @@
       }
       $('request-retries').value = String(settings?.retries ?? 1);
     } catch (error) {
-      YaKitErrorLog.warn('读取参数失败', error);
+      YaKitErrorLog.warn('读取请求参数失败', error);
     }
-    renderEntries();
+    renderRequestSummary();
   }
 
   async function saveRequestSettings(patch, { input } = {}) {
     try {
       const result = await service().setRequestSettings(patch);
       input?.removeAttribute('error');
-      YaKitToast.show('已保存参数', 'success');
+      YaKitToast.show('已保存请求参数', 'success');
       for (const [field, id] of Object.entries(numberFields)) {
         if (result?.[field] === undefined) continue;
         saved[field] = String(result[field]);
         $(id).value = saved[field];
       }
-      renderEntries();
+      renderRequestSummary();
     } catch (error) {
       // 数字填错时在输入框下面提示，不弹提示消息
-      if (input) input.setAttribute('error', error?.message || '保存参数失败');
-      else showError(error, '保存参数失败');
+      if (input) input.setAttribute('error', error?.message || '保存请求参数失败');
+      else showError(error, '保存请求参数失败');
     }
   }
 
@@ -796,14 +753,11 @@
 
   window.addEventListener('yakit-tab', (event) => {
     if (event.detail.tab !== 'settings') return;
-    loadProfiles();
-    loadPrompts();
+    refresh();
     loadRequestSettings();
   });
+  window.addEventListener('yakit-restore', refresh);
 
-  renderProfiles();
-  renderPrompts();
-  loadProfiles();
-  loadPrompts();
+  refresh();
   loadRequestSettings();
 })();

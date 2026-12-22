@@ -14,8 +14,8 @@
   font-size: 12px;
   line-height: 20px;
   color: var(--text-body);
-  background: color-mix(in srgb, var(--text-title) 6%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 8%, transparent);
+  background: color-mix(in oklab, var(--text-title) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text-title) 8%, transparent);
 }
 .notice-entry ul { margin: 0; padding-left: 20px; }
 .notice-entry li { color: var(--text-body); }

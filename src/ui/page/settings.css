@@ -1,5 +1,6 @@
 /* 设置页 */
-/* 二级设置项列表 */
+/* 设置项按组分成几张卡片，靠间距分组，不写组标题 */
+.settings-list + .settings-list { margin-top: 16px; }
 .settings-list {
   overflow: hidden;
   border-radius: 12px;
@@ -16,6 +17,7 @@
 .setting-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .setting-label { font-size: 13px; color: var(--text-title); }
 .setting-field + .field-note { margin: 6px 0 12px; }
+.setting-gap { margin-top: 14px; }
 
 /* 主题插画选择 */
 .themes {
@@ -41,7 +43,7 @@
 }
 .theme-option:hover { transform: translateY(-2px); border-color: var(--text-muted); }
 .theme-option:focus { outline: none; }
-.theme-option:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.theme-option:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 /* 当前主题：点睛色描边 + 右上角点睛色小圆块 */
 .theme-option[aria-checked="true"] {
   border-color: transparent;
@@ -60,13 +62,8 @@
   background: var(--accent);
 }
 
-@media (max-width: 600px) {
-  /* 手机上更新按钮做大，手指好点 */
-  #update-go, #notice-open { --btn-height: 34px; --btn-pad: 16px; --btn-font: 13px; }
-}
-
 /* 报错记录 */
-.error-log-note { margin: 0 0 10px; }
+.error-log-note, .backup-note { margin: 0 0 10px; }
 .error-log { max-height: 280px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
 .error-item { padding: 8px 0; }
 .error-item + .error-item { border-top: 1px solid var(--divider); }
@@ -80,6 +77,3 @@
   overflow-wrap: anywhere;
 }
 .error-log-actions { margin-top: 10px; }
-
-/* 更新：「更新公告」在上、「检查更新」在下，两个按钮一样宽 */
-.update-actions { flex: none; flex-direction: column; align-items: stretch; gap: 8px; }
