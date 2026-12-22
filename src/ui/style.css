@@ -156,12 +156,16 @@
     color: var(--text-title);
 }
 
+@media (pointer: coarse) {
+    .yakit-icon-button { width: 40px; height: 40px; }
+}
+
 .yakit-dialog button:focus {
     outline: none;
 }
 
 .yakit-dialog button:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 1.5px solid var(--focus);
     outline-offset: 1px;
 }
 

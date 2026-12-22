@@ -114,7 +114,7 @@ export function readTavernTheme() {
     const title = ensureContrast(body, card, 7, isDark ? [255, 255, 255] : [0, 0, 0]);
     let muted = flatten(cssVar('--SmartThemeEmColor') || settings.italics_text_color, hex(card));
     if (contrast(muted, card) > contrast(body, card) * 0.9) muted = mix(body, card, 0.35);
-    muted = ensureContrast(muted, card, 3.5, body);
+    muted = ensureContrast(muted, card, 4.5, title);
 
     // 主色、点睛色
     const primary = ensureContrast(
@@ -142,9 +142,9 @@ export function readTavernTheme() {
         '--on-primary': hex(onColor(primary)),
         '--accent': hex(accent),
         '--on-accent': hex(onColor(accent)),
-        '--success': isDark ? '#4CA97A' : '#2F8558',
-        '--warning': isDark ? '#E0A63C' : '#A8731A',
-        '--danger': isDark ? '#D4574B' : '#B5433A',
+        '--success': isDark ? '#4CA97A' : '#297549',
+        '--warning': isDark ? '#E0A63C' : '#8F6114',
+        '--danger': isDark ? '#E47669' : '#B04037',
         '--card-shadow': cardShadow,
         '--card-border': `1px solid ${hex(divider)}`,
     };
@@ -160,7 +160,9 @@ export function readTavernTheme() {
 
 /* ---------- 缓存：美化没变就不重读 ---------- */
 
-const CACHE_KEY = 'yakit-tavern-theme';
+// 取色规则变了就换键名，否则美化没变的人会一直用旧规则算出的颜色
+const CACHE_KEY = 'yakit-tavern-theme-v2';
+const OLD_CACHE_KEY = 'yakit-tavern-theme';
 
 // 美化的「指纹」：直接从酒馆设置里取美化名、各项颜色和美化 CSS，算一个短字符串
 // 这一步不需要浏览器重算页面样式，很快；指纹不变就说明美化没变
@@ -204,6 +206,7 @@ export function getTavernTheme() {
 
     memory = { signature, theme: readTavernTheme() };
     try {
+        localStorage.removeItem(OLD_CACHE_KEY);
         localStorage.setItem(CACHE_KEY, JSON.stringify(memory));
     } catch {
         // 存不了只影响下次打开网页时要重读

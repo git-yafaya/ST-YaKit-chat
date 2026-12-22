@@ -45,12 +45,12 @@
     :host([interactive]) { cursor: pointer; }
     :host([interactive]:hover) {
       transform: translateY(-2px);
-      border-color: color-mix(in srgb, var(--primary, #46618A) 30%, var(--divider, #DFE2E5));
-      box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--text-title, #14171A) 22%, transparent);
+      border-color: color-mix(in oklab, var(--primary, #46618A) 30%, var(--divider, #DFE2E5));
+      box-shadow: 0 14px 32px -12px color-mix(in oklab, var(--text-title, #14171A) 22%, transparent);
     }
     :host([interactive]:active) { transform: translateY(0); }
     :host(:focus) { outline: none; }
-    :host(:focus-visible) { outline: 2px solid var(--primary, #46618A); outline-offset: 2px; }
+    :host(:focus-visible) { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 
     .header {
       display: flex;

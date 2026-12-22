@@ -15,7 +15,7 @@
  * 事件：
  *   change  切换时触发，event.detail.checked 是新状态
  *
- * 打开时轨道用点睛色（规范：当前选中态），关闭时是浅浅的灰色轨道。
+ * 打开时轨道用点睛色（规范：当前选中态），关闭时是带描边的灰色轨道。
  */
 (() => {
   if (customElements.get('yakit-switch')) return;
@@ -56,12 +56,12 @@
       width: var(--track-w);
       height: var(--track-h);
       border-radius: 999px;
-      background: color-mix(in srgb, var(--text-title, #14171A) 16%, var(--card-bg, #FFFFFF));
-      transition: background-color 0.2s ease;
+      background: color-mix(in oklab, var(--text-title, #14171A) 16%, var(--card-bg, #FFFFFF));
+      box-shadow: inset 0 0 0 1px var(--focus);
     }
     :host([label]) .track { margin-top: 1px; }
-    button:hover .track { background: color-mix(in srgb, var(--text-title, #14171A) 24%, var(--card-bg, #FFFFFF)); }
-    button:focus-visible .track { outline: 2px solid var(--primary, #46618A); outline-offset: 2px; }
+    button:hover .track { background: color-mix(in oklab, var(--text-title, #14171A) 24%, var(--card-bg, #FFFFFF)); }
+    button:focus-visible .track { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 
     .knob {
       position: absolute;
@@ -70,15 +70,13 @@
       width: var(--knob);
       height: var(--knob);
       border-radius: 50%;
-      background: #FFFFFF;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-      transition: transform 0.25s ${EASE}, width 0.15s ease;
+      background: var(--text-muted, #6E737A);
     }
     /* 按住时圆点稍微拉长，手感更像真的开关 */
     button:active:not(:disabled) .knob { width: calc(var(--knob) + 4px); }
 
     /* 打开：点睛色轨道，圆点用点睛色上的文字色 */
-    :host([checked]) .track { background: var(--accent, #5B7FB0); }
+    :host([checked]) .track { background: var(--accent, #5B7FB0); box-shadow: none; }
     :host([checked]) button:hover .track { background: var(--accent, #5B7FB0); filter: brightness(0.95); }
     :host([checked]) .knob {
       background: var(--on-accent, #FFFFFF);
@@ -105,8 +103,19 @@
 
     :host([disabled]) button { opacity: 0.45; }
 
-    @media (prefers-reduced-motion: reduce) {
-      .track, .knob { transition: none; }
+    /* 触屏：外观不变，点按范围扩到 40px */
+    @media (pointer: coarse) {
+      .track::after {
+        content: '';
+        position: absolute;
+        inset: calc((var(--track-h) - 40px) / 2) calc((var(--track-w) - 40px) / 2);
+      }
+    }
+
+    /* 只在用户按下和拨动时播过渡；代码改值、首次显示直接就位 */
+    @media (prefers-reduced-motion: no-preference) {
+      .is-moving .track { transition: background-color 0.2s ease; }
+      button:active .knob, .is-moving .knob { transition: transform 0.25s ${EASE}, width 0.15s ease; }
     }
   `;
 
@@ -126,6 +135,7 @@
           </span>
         </button>
       `;
+      this.byUser = false;
       this.button = root.querySelector('button');
       this.$ = (sel) => root.querySelector(sel);
       this.button.addEventListener('click', () => this.toggle());
@@ -135,7 +145,10 @@
       this.render();
     }
 
-    attributeChangedCallback() {
+    attributeChangedCallback(name, oldValue, newValue) {
+      if (name === 'checked' && (oldValue === null) !== (newValue === null)) {
+        this.button.classList.toggle('is-moving', this.byUser);
+      }
       this.render();
     }
 
@@ -149,7 +162,9 @@
 
     toggle() {
       if (this.hasAttribute('disabled')) return;
+      this.byUser = true;
       this.checked = !this.checked;
+      this.byUser = false;
       this.dispatchEvent(new CustomEvent('change', { detail: { checked: this.checked }, bubbles: true }));
     }
 

@@ -143,7 +143,7 @@ function openPanel() {
                 <h2 id="yakit-dialog-title" class="yakit-dialog-title">${PANEL_TITLE}</h2>
                 <span class="yakit-dialog-subtitle">-YaKit</span>
             </div>
-            <yakit-segmented class="yakit-tabs" tabs frosted aria-label="${PANEL_TITLE}功能" value="${TABS[0].id}">
+            <yakit-segmented class="yakit-tabs" tabs aria-label="${PANEL_TITLE}功能" value="${TABS[0].id}">
                 ${TABS.map((tab) => `<option value="${tab.id}">${tab.label}</option>`).join('')}
             </yakit-segmented>
             <div class="yakit-dialog-actions">

@@ -10,7 +10,7 @@
  *   variant    primary   主操作，点睛色（一块区域里最多放一个）
  *              secondary 普通按钮，带边框（默认）
  *              ghost     只有文字，不带边框，用在不太重要的操作
- *   size       sm（28px）/ md（32px，默认）/ lg（40px）
+ *   size       sm（28px）/ md（32px，默认）/ lg（40px）；触屏上都是 40px
  *   icon       左边的图标地址，用 icons 文件夹里的 SVG
  *   loading    显示加载中，这时点不了
  *   disabled   禁用
@@ -34,6 +34,7 @@
     }
     :host([size="sm"]) { --btn-height: 28px; --btn-pad: 10px; --btn-font: 12px; --btn-icon: 14px; }
     :host([size="lg"]) { --btn-height: 40px; --btn-pad: 18px; --btn-font: 14px; --btn-icon: 18px; }
+    @media (pointer: coarse) { :host, :host([size="sm"]) { --btn-height: 40px; } }
     :host([block]) { display: flex; }
     :host([hidden]) { display: none; }
 
@@ -61,17 +62,16 @@
       user-select: none;
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease, filter 0.15s ease;
     }
-    button:hover { border-color: color-mix(in srgb, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); color: var(--text-title, #14171A); }
+    button:hover { border-color: color-mix(in oklab, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); color: var(--text-title, #14171A); }
     button:active { transform: scale(0.97); }
     button:focus { outline: none; }
-    button:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 2px; }
+    button:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 2px; }
 
     /* 主操作：点睛色 */
     :host([variant="primary"]) button {
       border-color: transparent;
       background: var(--accent, #5B7FB0);
       color: var(--on-accent, #FFFFFF);
-      box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--accent, #5B7FB0) 70%, transparent);
     }
     :host([variant="primary"]) button:hover { filter: brightness(0.95); color: var(--on-accent, #FFFFFF); }
 
@@ -81,7 +81,7 @@
       background: transparent;
     }
     :host([variant="ghost"]) button:hover {
-      background: color-mix(in srgb, var(--text-title, #14171A) 6%, transparent);
+      background: color-mix(in oklab, var(--text-title, #14171A) 6%, transparent);
     }
 
     /* 只有图标时变成正方形 */
@@ -105,7 +105,7 @@
       width: var(--btn-icon);
       height: var(--btn-icon);
       box-sizing: border-box;
-      border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+      border: 2px solid color-mix(in oklab, currentColor 25%, transparent);
       border-top-color: currentColor;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
@@ -116,6 +116,8 @@
     @media (prefers-reduced-motion: reduce) {
       button { transition: none; }
       button:active { transform: none; }
+      /* 加载中文字是藏起来的，转圈停掉就看不出在忙，只放慢 */
+      .spinner { animation-duration: 2.4s; }
     }
   `;
 

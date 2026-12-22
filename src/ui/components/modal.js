@@ -46,8 +46,8 @@
     dialog[open]::backdrop { animation: fade-in 0.18s ease; }
     dialog.closing { animation: modal-out 0.12s ease-in forwards; }
     dialog.closing::backdrop { animation: fade-out 0.12s ease-in forwards; }
-    @keyframes modal-in { from { opacity: 0; transform: translateY(8px); } }
-    @keyframes modal-out { to { opacity: 0; transform: translateY(6px); } }
+    @keyframes modal-in { from { opacity: 0; transform: scale(0.98); } }
+    @keyframes modal-out { to { opacity: 0; transform: scale(0.98); } }
     @keyframes fade-in { from { opacity: 0; } }
     @keyframes fade-out { to { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {

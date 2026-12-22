@@ -85,7 +85,7 @@ const styles = `
     padding: 0 8px;
     border-radius: 4px;
     color: var(--danger, #B5433A);
-    background: color-mix(in srgb, var(--danger, #B5433A) 12%, transparent);
+    background: color-mix(in oklab, var(--danger, #B5433A) 12%, transparent);
     font-weight: 500;
   }
 
@@ -101,7 +101,7 @@ const styles = `
     cursor: pointer;
   }
   button:hover { background: var(--divider, #DFE2E5); }
-  button:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 1px; }
+  button:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
   button[hidden] { display: none; }
 
   /* 主操作按钮用点睛色 */
@@ -167,12 +167,19 @@ const styles = `
     border-radius: 8px;
     text-align: left;
     color: var(--text-body, #24262A);
-    background: color-mix(in srgb, var(--danger, #B5433A) 10%, var(--card-bg, #FFFFFF));
-    border: 1px solid color-mix(in srgb, var(--danger, #B5433A) 35%, transparent);
+    background: color-mix(in oklab, var(--danger, #B5433A) 10%, var(--card-bg, #FFFFFF));
+    border: 1px solid color-mix(in oklab, var(--danger, #B5433A) 35%, transparent);
   }
   .alert svg { flex: none; color: var(--danger, #B5433A); margin-top: 1px; }
   .alert-title { color: var(--danger, #B5433A); font-weight: 600; }
   .alert-text { color: var(--text-body, #24262A); font-size: 13px; }
+
+  @media (pointer: coarse) { button, .btn-main { height: 40px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .body { transition: none; }
+    /* 旁边有「加载中」文字，转圈可以停 */
+    .spinner { animation: none; }
+  }
 `;
 
 class EmbedFrame extends HTMLElement {

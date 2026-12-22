@@ -11,7 +11,7 @@
  *   </yakit-select>
  *
  * 可用属性：
- *   label        上方的名字
+ *   label        上方的名字（不写时，要写 aria-label 说明选的是什么）
  *   placeholder  没选时显示的灰字（默认“请选择”）
  *   value        当前选中的值；multiple 时是用逗号隔开的多个值
  *   multiple     可以同时选多项：点选项只切换勾选，菜单不收起
@@ -19,7 +19,7 @@
  *   hint         下方的说明小字
  *   error        出错提示（带图标，写上就显示）
  *   searchable   菜单顶部加搜索框，选项多时用
- *   size         sm（28px）/ md（36px，默认）
+ *   size         sm（28px）/ md（36px，默认）；触屏上都是 40px
  *   required     必填，名字后面加 *
  *   disabled     禁用
  *
@@ -54,6 +54,7 @@
       color: var(--text-body, #24262A);
     }
     :host([size="sm"]) { --select-height: 28px; --select-font: 13px; }
+    @media (pointer: coarse) { :host, :host([size="sm"]) { --select-height: 40px; } }
     :host([hidden]) { display: none; }
 
     .label {
@@ -82,16 +83,13 @@
       font-size: var(--select-font);
       text-align: left;
       cursor: pointer;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease;
     }
-    .trigger:hover { border-color: color-mix(in srgb, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); }
+    .trigger:hover { border-color: color-mix(in oklab, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); }
     .trigger:focus { outline: none; }
-    /* 聚焦、菜单打开：主色边框 + 淡淡的主色光晕（和输入框一致） */
+    /* 聚焦、菜单打开：和输入框一致，只加深边框 */
     .trigger:focus-visible,
-    .trigger[aria-expanded="true"] {
-      border-color: var(--primary, #46618A);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #46618A) 18%, transparent);
-    }
+    .trigger[aria-expanded="true"] { border-color: var(--focus); }
     .trigger:disabled { cursor: not-allowed; opacity: 0.5; }
 
     .value-icon { --icon-size: 20px; }
@@ -147,7 +145,7 @@
       padding: 0 8px;
       height: 32px;
       border-radius: 6px;
-      background: color-mix(in srgb, var(--text-title, #14171A) 5%, transparent);
+      background: color-mix(in oklab, var(--text-title, #14171A) 5%, transparent);
       color: var(--text-muted, #6E737A);
     }
     .search[hidden] { display: none; }
@@ -161,6 +159,7 @@
       font: inherit;
       font-size: 13px;
     }
+    .search input::selection { background: color-mix(in oklab, var(--text-title, #14171A) 18%, transparent); }
     .search input::placeholder { color: var(--text-muted, #6E737A); }
 
     .list {
@@ -198,10 +197,14 @@
       line-height: 1.4;
       color: var(--text-muted, #6E737A);
     }
-    .option.is-active { background: color-mix(in srgb, var(--text-title, #14171A) 6%, transparent); }
+    .option.is-active { background: color-mix(in oklab, var(--text-title, #14171A) 6%, transparent); }
     .option[aria-selected="true"] { color: var(--text-title, #14171A); font-weight: 500; }
     .option[aria-disabled="true"] { cursor: not-allowed; opacity: 0.45; }
     .option[hidden], .group[hidden] { display: none; }
+    @media (pointer: coarse) {
+      .option { min-height: 40px; box-sizing: border-box; }
+      .search { height: 40px; }
+    }
 
     /* 选中标记：点睛色小圆块 + 勾（点睛色只当色块底色） */
     .mark {
@@ -261,7 +264,7 @@
       root.innerHTML = `
         <style>${styles}</style>
         <span class="label" id="label"></span>
-        <button class="trigger" type="button" part="trigger" aria-haspopup="listbox" aria-expanded="false"
+        <button class="trigger" type="button" part="trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false"
           aria-controls="list-${id}">
           <yakit-icon class="value-icon" hidden aria-hidden="true"></yakit-icon>
           <span class="value"></span>
@@ -412,7 +415,7 @@
       if (label) this.trigger.setAttribute('aria-labelledby', 'label');
       else {
         this.trigger.removeAttribute('aria-labelledby');
-        const ariaLabel = attr('aria-label');
+        const ariaLabel = attr('aria-label') || attr('placeholder');
         if (ariaLabel) this.trigger.setAttribute('aria-label', ariaLabel);
       }
 

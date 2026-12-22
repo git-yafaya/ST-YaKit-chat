@@ -10,8 +10,8 @@
 (() => {
   if (globalThis.YaKitScrollbar) return;
 
-  const THUMB = 'color-mix(in srgb, var(--text-title, #14171A) 28%, transparent)';
-  const THUMB_ACTIVE = 'color-mix(in srgb, var(--text-title, #14171A) 45%, transparent)';
+  const THUMB = 'color-mix(in oklab, var(--text-title, #14171A) 28%, transparent)';
+  const THUMB_ACTIVE = 'color-mix(in oklab, var(--text-title, #14171A) 45%, transparent)';
   const HIDE_AFTER = 1000;
 
   const css = `

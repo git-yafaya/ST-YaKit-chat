@@ -19,7 +19,7 @@
  *   clearable    有内容时右边出现 × ，点一下清空
  *   maxlength    最多几个字，同时在右下角显示 “已输入/上限”
  *   multiline    多行输入，rows 设置默认行数（默认 3），内容多了会自动变高
- *   size         sm（28px）/ md（36px，默认）
+ *   size         sm（28px）/ md（36px，默认）；触屏上都是 40px
  *   required     必填，名字后面加一个 *
  *   disabled / readonly
  *
@@ -47,6 +47,7 @@
       color: var(--text-body, #24262A);
     }
     :host([size="sm"]) { --input-height: 28px; --input-font: 13px; }
+    @media (pointer: coarse) { :host, :host([size="sm"]) { --input-height: 40px; } }
     :host([hidden]) { display: none; }
 
     .label {
@@ -70,14 +71,10 @@
       border: 1px solid var(--divider, #DFE2E5);
       border-radius: 8px;
       background: var(--card-bg, #FFFFFF);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease;
     }
-    .box:hover { border-color: color-mix(in srgb, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); }
-    /* 正在输入：主色边框 + 一圈淡淡的主色光晕 */
-    .box:focus-within {
-      border-color: var(--primary, #46618A);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #46618A) 18%, transparent);
-    }
+    .box:hover { border-color: color-mix(in oklab, var(--text-title, #14171A) 28%, var(--divider, #DFE2E5)); }
+    .box:focus-within { border-color: var(--focus); }
     :host([multiline]) .box { align-items: flex-start; padding: 8px 10px; }
 
     input, textarea {
@@ -95,6 +92,8 @@
     }
     input { height: calc(var(--input-height) - 2px); }
     textarea { resize: none; overflow: hidden; }
+    /* 页面里的 ::selection 管不到组件内部，这里再写一份 */
+    ::selection { background: color-mix(in oklab, var(--text-title, #14171A) 18%, transparent); }
     input::placeholder, textarea::placeholder { color: var(--text-muted, #6E737A); opacity: 1; }
     /* 数字输入框去掉右边的上下小箭头 */
     input[type="number"]::-webkit-inner-spin-button,
@@ -115,13 +114,13 @@
       padding: 0;
       border: 0;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--text-title, #14171A) 8%, transparent);
+      background: color-mix(in oklab, var(--text-title, #14171A) 8%, transparent);
       color: var(--text-muted, #6E737A);
       cursor: pointer;
     }
-    .clear:hover { color: var(--text-title, #14171A); background: color-mix(in srgb, var(--text-title, #14171A) 14%, transparent); }
+    .clear:hover { color: var(--text-title, #14171A); background: color-mix(in oklab, var(--text-title, #14171A) 14%, transparent); }
     .clear:focus { outline: none; }
-    .clear:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 1px; }
+    .clear:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
     .clear[hidden] { display: none; }
 
     /* 显示 / 隐藏密码 */
@@ -139,16 +138,24 @@
       color: var(--text-muted, #6E737A);
       cursor: pointer;
     }
-    .reveal:hover { color: var(--text-title, #14171A); background: color-mix(in srgb, var(--text-title, #14171A) 8%, transparent); }
+    .reveal:hover { color: var(--text-title, #14171A); background: color-mix(in oklab, var(--text-title, #14171A) 8%, transparent); }
     .reveal:focus { outline: none; }
-    .reveal:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 1px; }
+    .reveal:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
     .reveal[hidden] { display: none; }
+
+    /* 触屏：按钮看起来不变，点按范围扩到 40px */
+    @media (pointer: coarse) {
+      .clear, .reveal { position: relative; }
+      .clear::after, .reveal::after { content: ''; position: absolute; }
+      .clear::after { inset: -10px; }
+      .reveal::after { inset: -7px; }
+    }
 
     /* 禁用、只读 */
     :host([disabled]) .box { opacity: 0.5; cursor: not-allowed; }
     :host([disabled]) input, :host([disabled]) textarea { cursor: not-allowed; }
     :host([readonly]) .box {
-      background: color-mix(in srgb, var(--text-title, #14171A) 3%, var(--card-bg, #FFFFFF));
+      background: color-mix(in oklab, var(--text-title, #14171A) 3%, var(--card-bg, #FFFFFF));
     }
 
     .footer {

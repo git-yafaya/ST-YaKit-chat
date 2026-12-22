@@ -122,6 +122,7 @@
     }
     :host([side="bottom"][resizable]) .handle:hover,
     :host([side="bottom"][resizable]) .handle.dragging { background: var(--text-muted, #6E737A); }
+    @media (prefers-reduced-motion: reduce) { :host([side="bottom"][resizable]) .handle { transition: none; } }
 
     .header {
       display: flex;
@@ -156,7 +157,9 @@
     }
     .close:hover { background: var(--divider, #DFE2E5); color: var(--text-title, #14171A); }
     .close:focus { outline: none; }
-    .close:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 1px; }
+    .close:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
+
+    @media (pointer: coarse) { .close { width: 40px; height: 40px; } }
 
     .body {
       flex: 1;

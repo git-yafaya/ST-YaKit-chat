@@ -11,7 +11,6 @@
  * 可用属性：
  *   value       当前选中哪一项（不写就选第一项）
  *   tabs        当作页签使用（读屏软件会读成“页签”）
- *   frosted     磨砂玻璃质感
  *   block       撑满整行，每项一样宽
  *   size="sm"   小号
  *
@@ -37,6 +36,7 @@
     }
     :host([block]) { display: flex; }
     :host([size="sm"]) { --seg-height: 24px; font-size: 12px; }
+    @media (pointer: coarse) { :host(:not([size="sm"])) { --seg-height: 34px; } }
 
     /* 轻底托：用标题色调一点点透明度，深浅主题都自然 */
     .track {
@@ -46,21 +46,10 @@
       gap: 2px;
       padding: var(--seg-pad);
       border-radius: 10px;
-      background: color-mix(in srgb, var(--text-title, #14171A) 5%, transparent);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title, #14171A) 6%, transparent);
+      background: color-mix(in oklab, var(--text-title, #14171A) 5%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text-title, #14171A) 6%, transparent);
     }
     :host([size="sm"]) .track { border-radius: 8px; }
-
-    /* 磨砂：半透明 + 模糊背后的内容 + 顶部一道细高光 */
-    :host([frosted]) .track {
-      background: color-mix(in srgb, var(--text-title, #14171A) 5%, color-mix(in srgb, var(--card-bg, #FFFFFF) 55%, transparent));
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      backdrop-filter: blur(16px) saturate(160%);
-      box-shadow:
-        inset 0 1px 0 color-mix(in srgb, #FFFFFF 45%, transparent),
-        inset 0 0 0 1px color-mix(in srgb, var(--text-title, #14171A) 7%, transparent),
-        0 1px 2px rgba(0, 0, 0, 0.04);
-    }
 
     /* 滑块：选中态用点睛色 */
     .indicator {
@@ -71,14 +60,9 @@
       width: 0;
       border-radius: 7px;
       background: var(--accent, #5B7FB0);
-      box-shadow:
-        0 1px 2px rgba(0, 0, 0, 0.08),
-        0 3px 10px -3px color-mix(in srgb, var(--accent, #5B7FB0) 70%, transparent);
       opacity: 0;
-      transition: transform 0.28s ${EASE}, width 0.28s ${EASE};
     }
     :host([size="sm"]) .indicator { border-radius: 5px; }
-    :host(:not([data-ready])) .indicator { transition: none; }
 
     button {
       position: relative;
@@ -93,7 +77,6 @@
       font: inherit;
       white-space: nowrap;
       cursor: pointer;
-      transition: color 0.2s ease;
     }
     :host([block]) button { flex: 1; }
     :host([size="sm"]) button { padding: 0 10px; }
@@ -114,15 +97,26 @@
     :host([size="sm"]) button[data-dot]::after { top: 2px; right: 4px; }
 
     button:focus { outline: none; }
-    button:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: 1px; }
+    button:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
     button[aria-checked="true"],
     button[aria-selected="true"] {
       color: var(--on-accent, #FFFFFF);
       font-weight: 500;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      .indicator, button { transition: none; }
+    /* 触屏：外观不变，点按范围上下扩到 40px */
+    @media (pointer: coarse) {
+      button::before {
+        content: '';
+        position: absolute;
+        inset: calc((var(--seg-height) - 40px) / 2) 0;
+      }
+    }
+
+    /* 只在用户点选时播过渡；代码改值、首次显示直接就位 */
+    @media (prefers-reduced-motion: no-preference) {
+      .is-sliding .indicator { transition: transform 0.28s ${EASE}, width 0.28s ${EASE}; }
+      .is-sliding button { transition: color 0.2s ease; }
     }
   `;
 
@@ -136,6 +130,7 @@
       this.track = root.querySelector('.track');
       this.indicator = root.querySelector('.indicator');
       this.buttons = [];
+      this.byUser = false;
       // 宽度变了（换字体、窗口变大小）时直接摆好滑块，不播放滑动动画
       this.resizeObserver = new ResizeObserver(() => this.place({ animate: false }));
       // 只改了提醒小圆点时不重建按钮，免得滑块跳一下
@@ -150,11 +145,6 @@
       this.build();
       this.resizeObserver.observe(this);
       this.childObserver.observe(this, { childList: true, subtree: true, characterData: true, attributeFilter: ['dot'] });
-      // 先摆好滑块位置，再打开动画，避免一出现就从左边滑过来
-      requestAnimationFrame(() => {
-        this.place({ animate: false });
-        requestAnimationFrame(() => this.setAttribute('data-ready', ''));
-      });
       document.fonts?.addEventListener('loadingdone', this.onFontsLoaded);
     }
 
@@ -164,7 +154,8 @@
       document.fonts?.removeEventListener('loadingdone', this.onFontsLoaded);
     }
 
-    attributeChangedCallback() {
+    attributeChangedCallback(name, oldValue, newValue) {
+      if (name === 'value' && oldValue !== newValue) this.track.classList.toggle('is-sliding', this.byUser);
       this.sync();
     }
 
@@ -177,6 +168,7 @@
     }
 
     build() {
+      this.track.classList.remove('is-sliding');
       this.buttons.forEach((b) => b.remove());
       this.buttons = [...this.querySelectorAll('option')].map((option) => {
         const button = document.createElement('button');
@@ -207,7 +199,9 @@
 
     select(value, focus = false) {
       if (value !== this.value) {
+        this.byUser = true;
         this.value = value;
+        this.byUser = false;
         this.dispatchEvent(new CustomEvent('change', { detail: { value }, bubbles: true }));
       }
       if (focus) this.buttons.find((b) => b.dataset.value === value)?.focus();
@@ -252,14 +246,10 @@
       if (this.indicator.style.opacity === '1' && this.indicator.style.width === width
         && this.indicator.style.transform === transform) return;
 
-      if (!animate) this.indicator.style.transition = 'none';
+      if (!animate) this.track.classList.remove('is-sliding');
       this.indicator.style.opacity = '1';
       this.indicator.style.width = width;
       this.indicator.style.transform = transform;
-      if (!animate) {
-        void this.indicator.offsetWidth;
-        this.indicator.style.transition = '';
-      }
     }
   }
 

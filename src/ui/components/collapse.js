@@ -15,6 +15,8 @@
  *   icon      左边的图标地址
  *   open      展开
  *   link      这一行是入口，不展开；箭头朝右
+ *   dot       标题旁显示点睛色小圆点，表示有新内容；看过后由页面移除，组件不会自己去掉
+ *   plain     嵌在卡片、抽屉里用：去掉左右内边距，行高 40px，不显示图标
  *
  * 事件：
  *   toggle    展开或收起时触发，event.detail.open 是新状态
@@ -54,14 +56,24 @@
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
-    .header:hover { background: color-mix(in srgb, var(--text-title, #14171A) 4%, transparent); }
+    .header:hover { background: color-mix(in oklab, var(--text-title, #14171A) 4%, transparent); }
     .header:focus { outline: none; }
-    .header:focus-visible { outline: 2px solid var(--primary, #46618A); outline-offset: -2px; }
+    .header:focus-visible { outline: 1.5px solid var(--focus); outline-offset: -2px; }
 
     yakit-icon { color: var(--text-muted, #6E737A); --icon-size: 20px; }
     yakit-icon[hidden] { display: none; }
 
     .title { flex: 1; min-width: 0; font-weight: 500; }
+    .dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: 6px;
+      border-radius: 50%;
+      background: var(--accent, #5B7FB0);
+      vertical-align: middle;
+    }
+    .dot[hidden] { display: none; }
     .summary {
       max-width: 50%;
       overflow: hidden;
@@ -93,15 +105,25 @@
     .content { padding: 4px 16px 16px; }
     :host([link]) .panel { display: none; }
 
+    /* 没有左右内边距，悬停铺底色会贴着文字，改成加深箭头 */
+    :host([plain]) .header { min-height: 40px; padding: 8px 0; border-radius: 4px; }
+    :host([plain]) .header:hover { background: transparent; }
+    :host([plain]) .header:hover .chevron { color: var(--text-title, #14171A); }
+    :host([plain]) .header:focus-visible { outline-offset: 2px; }
+    :host([plain]) yakit-icon { display: none; }
+    :host([plain]) .content { padding: 4px 0 12px; }
+    /* 展开区会裁掉超出的部分，两边各让出 4px 给里面控件的焦点环 */
+    :host([plain]) .inner { margin: 0 -4px; padding: 0 4px; }
+
     @media (prefers-reduced-motion: reduce) {
-      .panel, .chevron, .header { transition: none; }
+      .panel, .chevron, .header, :host(:not([open])) .inner { transition: none; }
     }
   `;
 
   let uid = 0;
 
   class YaKitCollapse extends HTMLElement {
-    static observedAttributes = ['title', 'summary', 'icon', 'open', 'link'];
+    static observedAttributes = ['title', 'summary', 'icon', 'open', 'link', 'dot'];
 
     constructor() {
       super();
@@ -111,7 +133,7 @@
         <style>${styles}</style>
         <button class="header" type="button" part="header" aria-controls="${id}">
           <yakit-icon hidden aria-hidden="true"></yakit-icon>
-          <span class="title"></span>
+          <span class="title"><span class="title-text"></span><span class="dot" role="img" aria-label="有新内容" hidden></span></span>
           <span class="summary"></span>
           <span class="chevron">${CHEVRON}</span>
         </button>
@@ -154,7 +176,8 @@
         return;
       }
       const title = this.dataset.title || '';
-      this.$('.title').textContent = title;
+      this.$('.title-text').textContent = title;
+      this.$('.dot').hidden = !this.hasAttribute('dot');
       this.$('.summary').textContent = this.getAttribute('summary') || '';
       this.$('.panel').setAttribute('aria-label', title);
 
