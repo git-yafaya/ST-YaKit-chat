@@ -69,13 +69,14 @@ export function restoreInputs(value) {
 export function buildInputsText(inputs) {
     const parts = [];
     if (inputs?.instructions) parts.push(`本次补充要求：\n<task_requirements>${inputs.instructions}</task_requirements>`);
-    const references = inputs?.references ?? [];
-    if (references.length) {
-        const items = references.map(({ kind, text }, index) => {
-            const tag = kind === 'context' ? 'context_reference' : 'style_reference';
-            return `<${tag} n="${index + 1}">${text}</${tag}>`;
-        });
-        parts.push(`参考材料（仅供参考，不输出）：\n${items.join('\n')}`);
+    const titles = {
+        style: '文风参考（只学句式和节奏，不用其中的人物、情节和原句）：',
+        context: '上下文说明（只用来理解人物和前情，不输出）：',
+    };
+    for (const kind of KINDS) {
+        const items = (inputs?.references ?? []).filter(item => item.kind === kind)
+            .map(({ text }, index) => `<${kind}_reference n="${index + 1}">${text}</${kind}_reference>`);
+        if (items.length) parts.push(`${titles[kind]}\n${items.join('\n')}`);
     }
     return parts.map(part => `${part}\n\n`).join('');
 }

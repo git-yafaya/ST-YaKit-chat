@@ -1,4 +1,4 @@
-import { getChunkFloors } from './segments.js';
+import { getChunkFloors, getChunkChars } from './segments.js';
 
 export function syncSegment(segment) {
     const floors = segment.floors;
@@ -29,11 +29,16 @@ export function planRedo(job, selected, settings) {
     }
     const floors = [...new Set(selected)].sort((a, b) => a - b).map(floor => saved[positions.get(floor)]);
     const chunkFloors = getChunkFloors(settings);
+    const chunkChars = getChunkChars(settings);
+    let chars = 0;
     const batches = [];
     for (const floor of floors) {
-        if (!batches.length || batches.at(-1).floors.length >= chunkFloors) {
+        const length = Array.from(floor.original).length;
+        if (!batches.length || batches.at(-1).floors.length >= chunkFloors || chars + length > chunkChars) {
             batches.push({ floors: [], references: [] });
+            chars = 0;
         }
+        chars += length;
         const batch = batches.at(-1);
         batch.floors.push(floor);
     }

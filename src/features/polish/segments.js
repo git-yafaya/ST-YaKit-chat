@@ -10,7 +10,8 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const CHUNK_FLOORS = { fewer: 20, balanced: 10, quality: 5 };
 // 档位同时限制一次的原文字数：酒馆 AI 楼常见一两千字，只按楼数分段时一次输出动辄上万字，容易截断、后半段变水。
 // 自定义只按楼数分；单楼超过上限时自成一段，不拆楼。
-const CHUNK_CHARS = { fewer: 12000, balanced: 6000, quality: 3000 };
+// 省次数再大就容易超过默认 360 秒的等待时间，超时后整次结果都会丢。
+const CHUNK_CHARS = { fewer: 8000, balanced: 6000, quality: 3000 };
 // user 楼只作提示，每条最多带这么多字。
 export const CUE_CHARS = 300;
 

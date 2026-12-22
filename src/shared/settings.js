@@ -1,4 +1,5 @@
 import { ensureBuiltinJailbreaks, ensureAssistPrompts, assistGroupKey, ASSIST_KINDS } from './builtin-prompts.js';
+import { seedStyleStarters } from './style-starters.js';
 
 const SETTINGS_KEY = 'ST-YaKit-chat';
 
@@ -48,6 +49,7 @@ function snapshot(context) {
         }
         settings.styleSelectionMigrated = true;
     }
+    seedStyleStarters(settings);
     return settings;
 }
 

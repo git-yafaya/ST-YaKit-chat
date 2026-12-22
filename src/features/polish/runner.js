@@ -43,6 +43,9 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
             try {
                 result = await generate(remaining.map(floor => ({ floor: floor.floor, text: floor.original, cue: floor.cue })), {
                     previousTail: redo ? '' : previousTail(remaining[0].floor),
+                    // 续写时带上本段已写完的楼，否则新摘要会漏掉它们。
+                    finished: redo ? '' : batch.floors.slice(0, batch.floors.indexOf(remaining[0]))
+                        .map(floor => floor.polished ?? '').filter(Boolean).join('\n\n'),
                     summary: summaryBefore(batch.segments[0]),
                     references: currentReferences,
                     // 选楼重做只改个别楼，不重写这一段的前情。
@@ -93,12 +96,14 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
     const reviewFailed = review && job.segments[0].status !== 'done';
     // 本来就没有旧结果的段照常标成失败，不提示“已保留”。
     const kept = keepResults && failed && batches.every(batch => batch.segments.every(segment => segment.status === 'done'));
-    job.status = review ? (reviewFailed ? 'stopped' : 'review') : pending || (redo && failed) || kept ? 'stopped' : 'finished';
+    // 重写第 1 段失败但旧结果还在时也要停下说明，不能当成正常的“看效果”。
+    if (reviewFailed || kept || (redo && failed)) job.status = 'stopped';
+    else if (review) job.status = 'review';
+    else job.status = pending ? 'stopped' : 'finished';
     const cause = lastError?.message ? `：${lastError.message}` : '';
     job.stopReason = reviewFailed ? '第 1 段润色失败，请检查提示后继续'
         : redo && failed ? `部分选中楼层润色失败，已保留原结果，请重新选择这些楼层重做${cause}`
-            : kept ? `这一段重新润色失败，没写出来的楼层已保留原结果，可以再点一次「重新润色」${cause}`
-                : !review && pending ? '还有等待中的段落，请继续润色' : null;
+            : kept ? `这一段重新润色失败，没写出来的楼层已保留原结果，可以再点一次「重新润色」${cause}` : null;
     job.waitUntil = null;
     await checkpoint();
 }

@@ -30,7 +30,11 @@ function snapshot(entry) {
     const job = structuredClone(entry.record.job);
     job.isCurrentChat = entry.key === chatKey(context);
     job.newFloors = null;
-    if (job.isCurrentChat) {
+    // 界面据此提示“设置改过，要重来才生效”和导出格式；读不到格式时不影响查看结果。
+    job.settings = structuredClone(settingsFor(entry.record));
+    try { job.format = resolveSettings(job.settings).source.format; } catch { job.format = null; }
+    job.sourceChanged = job.isCurrentChat && hasSourceChanges(entry.record, context);
+    if (job.isCurrentChat && !job.sourceChanged) {
         try {
             const floors = newSegments(entry.record, context, settingsFor(entry.record)).flatMap(segment => segment.floors);
             if (floors.length) job.newFloors = { count: floors.length, from: floors[0].floor, to: floors.at(-1).floor };
@@ -203,8 +207,10 @@ function launch(entry, batches, generate, options = {}) {
         }
     }).finally(() => {
         if (activeRun !== run) return;
-        activeRun = null;
         const current = entryFor();
+        // 润色期间换了聊天时，先报原任务的结束状态，再换成当前聊天的结果。
+        if (current !== run.entry) emit();
+        activeRun = null;
         if (current && !current.loaded) void loadEntry(current).catch(() => {});
         emit();
     });
@@ -286,7 +292,9 @@ async function retrySegment(index) {
         const segment = next.job.segments[index];
         // 旧结果和前情摘要留到新结果写回才替换，请求失败时不丢；仍走整段请求，保留和上一段的衔接。
         await replace(entry, next);
-        return launch(entry, batchesFor([segment]), generate, { keepResults: true });
+        // 后面的段都没开始时仍是“先看第 1 段效果”。
+        const review = index === 0 && next.job.segments.slice(1).every(item => item.status === 'pending');
+        return launch(entry, batchesFor([segment]), generate, { keepResults: true, review });
     });
 }
 
