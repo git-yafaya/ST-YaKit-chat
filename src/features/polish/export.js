@@ -11,7 +11,8 @@ export async function exportPolish(job, options = {}) {
     if (!Array.isArray(job.segments) || !job.segments.length) throw new Error('没有可导出的润色结果');
     if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('导出选项必须是对象');
     // partial：只导出已润色好的楼，没润色的楼直接略过（不拿原文顶替，免得文风前后不一）。
-    const { format = 'txt', fileName = '', illustrated = false, partial = false } = options;
+    // exportedFloors：同样设置下直接导出会包含的楼层号，EPUB 分章按它数，用户楼也占位置。
+    const { format = 'txt', fileName = '', illustrated = false, partial = false, exportedFloors = [] } = options;
     if (job.status === 'running') throw new Error('正在润色，请等这一段完成或先停止后再导出');
     const unfinished = job.segments.some(segment => segment?.status !== 'done');
     if (unfinished && partial !== true) throw new Error('还有未完成的段落，请全部润色完成后再导出，或选择只导出已完成的部分');
@@ -60,11 +61,13 @@ export async function exportPolish(job, options = {}) {
             throw new Error('加载 EPUB 导出工具失败，请刷新页面后重试');
         }
         // 章节沿用导出页的 EPUB 设置（每章几楼、自定义章名），不再按请求分段一段一章。
+        const positions = exportedFloors.length
+            ? floors.map(({ floor }) => exportedFloors.filter(number => number < floor).length) : null;
         let chapters;
         try {
-            chapters = createEpubChapters(messages, getEpubPreferences());
+            chapters = createEpubChapters(messages, getEpubPreferences(), positions);
         } catch {
-            chapters = createEpubChapters(messages, {});
+            chapters = createEpubChapters(messages, {}, positions);
         }
         const illustrations = refs?.length ? await loadIllustrations(refs, globalThis.SillyTavern?.getContext?.(),
             { ids: messages.flatMap(message => [...message.mes.matchAll(TOKEN_PATTERN)].map(match => Number(match[1]))) }) : null;

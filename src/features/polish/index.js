@@ -381,6 +381,18 @@ async function clearJob() {
     }, { allowUnread: true });
 }
 
+// 和文本导出页用同一套数法，润色 EPUB 的章名才能对上；读不到就按润色楼层自己的顺序分章，不挡住导出。
+function exportedFloors(settings, source) {
+    const { allFloors, start, end } = settings;
+    try {
+        return exportUI.previewMessages({ ...source, allFloors, start, end }, Number.MAX_SAFE_INTEGER)
+            .filter(message => message.text.trim()).map(message => message.floor);
+    } catch (error) {
+        console.warn('[YaKitChat] 读取导出楼层失败，EPUB 按润色楼层顺序分章', error);
+        return [];
+    }
+}
+
 export const polishUI = Object.freeze({
     getChatInfo: exportUI.getChatInfo, onChatChanged: exportUI.onChatChanged,
     loadSettings, saveSettings, getContext, planSegments: async settings => planSegments(settings),
@@ -393,6 +405,7 @@ export const polishUI = Object.freeze({
         if (!options || typeof options !== 'object' || Array.isArray(options)) throw new Error('导出选项必须是对象');
         const { settings, source } = resolveSettings(entry?.record?.settings);
         return exportPolish(value, { fileName: options.fileName ?? settings.fileName, format: source.format,
-            illustrated: source.illustrated === true, partial: options.partial === true });
+            illustrated: source.illustrated === true, partial: options.partial === true,
+            exportedFloors: source.format === 'epub' ? exportedFloors(settings, source) : [] });
     },
 });
