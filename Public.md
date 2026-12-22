@@ -2,12 +2,12 @@
 
 ## 速查区
 
-- **仓库是什么**：SillyTavern 扩展「纪实」（YaKit 系列），当前版本 v1.0.1。「文本导出」页：导出预览（看第几楼、全部楼层分批查看）、正则匹配（保留 / 替换 / 删除三组同时生效、整理标签抽屉、AI 辅助生成规则）、导出设置抽屉，导出 TXT / Markdown / EPUB / 酒馆聊天 JSONL（EPUB 可开「插画小说」插入柏宝绘、智绘姬和瑟瑟灵感状态栏的文生图）；「润色」页：按楼层分段让 AI 润色、首段试润色、截断续写、限速等待、结果按聊天保存到酒馆服务器、逐楼手改与选楼重做、润色新增楼层、本次任务（补充要求与参考材料）、携带世界书、导出成品；「预设」页：导出预设（可多套叠加）、文风预设、整体备份恢复；「设置」页里的 API 部分（原「API 管理」页，折叠列表）：副 API 配置、正则 / 润色助手接口与采样参数（含一键重置）、请求参数、自定义提示词（破限词 / 正则助手 / 润色助手三类各一个库，可多条、选一条在用）；「设置」页：在线更新本插件、更新公告、主题、导航栏、报错记录，页签右上角有提醒小圆点。
+- **仓库是什么**：SillyTavern 扩展「纪实」（YaKit 系列），当前版本 v1.0.1。「文本导出」页：导出预览（全部楼层分批查看、跳到第几楼）、清理正文（保留 / 替换 / 删除三组同时生效、整理标签抽屉、AI 辅助生成规则）、导出设置抽屉，导出 TXT / Markdown / EPUB / 酒馆聊天 JSONL（EPUB 可开「插画小说」插入柏宝绘、智绘姬和瑟瑟灵感状态栏的文生图）；「润色」页：按楼层分段让 AI 润色、首段试润色、截断续写、限速等待、结果按聊天保存到酒馆服务器、逐楼手改与选楼重做、润色新增楼层、本次任务（补充要求与参考材料）、携带世界书、导出成品；「预设」页：导出预设（可多套叠加）、文风（内置 4 条，可改可删）；「设置」页按 AI / 界面 / 数据 / 维护分四张卡片：API 配置、助手（润色 / AI 辅助各自的接口、破限词、采样参数）、提示词（破限词 / 润色 / AI 辅助三类各一个库，可多条、选一条在用）、请求参数；主题、导航栏；备份与恢复；报错记录、在线更新和更新公告，页签右上角有提醒小圆点。
 - **技术栈**：原生 JavaScript（ES Modules）+ 原生 CSS + Web Components（Shadow DOM），无构建步骤，无第三方依赖，酒馆直接加载。
 - **入口文件**：`src/index.js`（`manifest.json` 的 `js`），只引用两个总文件——业务总文件 `src/business.js` 与界面总文件 `src/ui/panel/index.js`；入口自己只做三件事：写 `version`、组装并冻结 `globalThis.YaKitChat`、调用 `initPanelUI(api, getContext)`，另用 `export * from './business.js'` 透传业务侧的模块级导出；样式入口 `src/ui/style.css`。
 - **界面结构**：酒馆页面上是弹窗外壳（标题栏、页签、主题按钮）；面板内容渲染在独立 iframe `src/ui/page/index.html`，通过 `parent.YaKitChat` 调用业务。
 - **公开 API 一览**（均在 `globalThis.YaKitChat` 上，对象已冻结）：`version`；`exportUI`（文本导出、标签识别与正则 AI 辅助，11 个）；`polishUI`（润色，20 个）；`presets`（导出预设与备份，13 个）；`styles`（文风预设，9 个）；`apiUI`（API 配置、自定义提示词三类各一个库、助手、请求参数）；`updater.{checkUpdate, update}`；`notice.{listInstalled, fetchNewer}`；既有函数 `readCurrentChat`、`filterMessages`、`cleanMessages`、`saveTxt`、`saveExport`、`getEpubPreferences`、`saveEpubPreferences` 及底层副 API 配置与提示词管理函数。
-- **当前还没做什么**：v0.7.0 的整理标签、三组规则、酒馆聊天导出与预设叠加只有离线测试和真实页面的只读核对，写入规则、叠加切换与导出文件都没在真实环境跑过（这些不需要 AI 请求，小主复测即可）；润色功能仍在测试中，已知可能出现回复格式不对、被模型拒绝、字数变少或效果不理想，世界书开关与重写后的提示词未经真实 API 对照测试；润色机制重写（只润色 AI 楼、user 楼可选作提示、system/user 分开、前情摘要、按字数上限分段、EPUB 按导出页分章、部分导出）只有仿真聊天加模拟接口的离线测试，未经真实 API；插画小说带图导出（含润色导出）、本次任务写入与请求组装、正则 AI 清洗后样本均只有离线测试和只读接入检查，未经真实 API 与整体复测；助手请求没有控制模型思考强度，带思考的模型在正则任务上可能消耗大量输出额度；真实模型润色全流程、服务器结果读写、文风与提示词写操作、采样参数实际送达、润色导出下载均未经真实 API 与整体复测（只有离线测试和只读接入核对）；插画位置固定（锚点流程）只有业务侧离线检查与带图验证，小主本机没有带图聊天，未做整体复测，发布说明里已请用户遇到偏移反馈；远端更新公告读取未测通（本机 SSH 远端返回 HTTP 500）；assistant 预填充未实现；润色不支持群聊；「备份全部」不含 API 配置与密钥、助手接口与采样、请求参数、润色设置与结果；EPUB 章节设置界面与业务都已完成（54 项离线检查通过），实际导出的 EPUB 文件待小主复测；入口两总文件拆分（新增 `src/business.js`）已完成业务迁移、54 项离线检查通过，待小主整体复测。
+- **当前还没做什么**：界面改造与润色提示词重写（2026-12）只在模拟酒馆里用假聊天、假接口走过主要流程，另用 1 份虚构样本调真实模型对比过新旧提示词；真实酒馆、真机手机、真实聊天的润色效果都未复测，README 和新手网页的截图还是旧界面；v0.7.0 的整理标签、三组规则、酒馆聊天导出与预设叠加只有离线测试和真实页面的只读核对，写入规则、叠加切换与导出文件都没在真实环境跑过（这些不需要 AI 请求，小主复测即可）；润色功能仍在测试中，已知可能出现回复格式不对、被模型拒绝、字数变少或效果不理想，世界书开关与重写后的提示词未经真实 API 对照测试；润色机制重写（只润色 AI 楼、user 楼可选作提示、system/user 分开、前情摘要、按字数上限分段、EPUB 按导出页分章、部分导出）只有仿真聊天加模拟接口的离线测试，未经真实 API；插画小说带图导出（含润色导出）、本次任务写入与请求组装、正则 AI 清洗后样本均只有离线测试和只读接入检查，未经真实 API 与整体复测；助手请求没有控制模型思考强度，带思考的模型在正则任务上可能消耗大量输出额度；真实模型润色全流程、服务器结果读写、文风与提示词写操作、采样参数实际送达、润色导出下载均未经真实 API 与整体复测（只有离线测试和只读接入核对）；插画位置固定（锚点流程）只有业务侧离线检查与带图验证，小主本机没有带图聊天，未做整体复测，发布说明里已请用户遇到偏移反馈；远端更新公告读取未测通（本机 SSH 远端返回 HTTP 500）；assistant 预填充未实现；润色不支持群聊；「备份全部」不含 API 配置与密钥、助手接口与采样、请求参数、润色设置与结果；EPUB 章节设置界面与业务都已完成（54 项离线检查通过），实际导出的 EPUB 文件待小主复测；入口两总文件拆分（新增 `src/business.js`）已完成业务迁移、54 项离线检查通过，待小主整体复测。
 
 ## 仓库结构
 
@@ -122,11 +122,11 @@ ST-YaKit-chat/
 4. 点击后创建居中 `<dialog>`，内容区用 iframe 加载 `src/ui/page/index.html`。
 5. 弹窗与 iframe 之间用消息通信：弹窗发 `yakit:tab`、`yakit:theme`、`yakit:nav`、`yakit:preload-font`、`yakit:closed`（弹窗关闭时，面板收起全部抽屉；面板加载完后直接调用面板的 `window.yakitReceive`，加载前用 `postMessage`）；面板用 `postMessage` 发 `yakit:set-theme`、`yakit:set-nav`。
 6. 文本导出页（`src/ui/page/export.js`）：
-   - 打开时 `loadSettings()` → `getChatInfo()` → `previewMessages(settings, 2)`；正则匹配标题行的「整理标签」按钮只按规则仍在的 `tagPlan` 条目写「整理标签 · N」，不做扫描；规则列表最高 148px，装不下或拖过高度时显示 `#rule-resize` 拖动条，拖动改列表 `max-height`（100px–60vh，只存在内存里），列表尺寸变化时重新判断是否显示
+   - 打开时 `loadSettings()` → `getChatInfo()` → `previewMessages(settings, 2)`；「清理正文」副标题按规则仍在的 `tagPlan` 条目写「已处理 N 种标签」，其余规则写「已启用 N 条规则」，不做扫描；`previewMessages` 返回的 `emptied` 大于 0 时提示有几条会被清理成空、不导出；只有 `getChatInfo().chatId` 变了才清掉上次识别的标签；规则列表最高 148px，装不下或拖过高度时显示 `#rule-resize` 拖动条，拖动改列表 `max-height`（100px–60vh，只存在内存里），列表尺寸变化时重新判断是否显示
    - 设置或规则变化：`saveSettings(settings)`，200ms 防抖后重新 `previewMessages`
    - 选 EPUB 时导出设置抽屉里出现「EPUB 章节」：初始化读一次 `getEpubPreferences()`，改每章消息数或章节标题即 `saveEpubPreferences(patch)` 局部更新，失败只记进报错记录；两个函数缺一时整块显示「章节设置还没接入」、输入框不能点
    - 起止楼层输入框 change：按 `floorCount` 收回越界值、颠倒时对调，写回输入框再保存
-   - 放大查看：`previewMessages(settings, floorCount)`，界面每批渲染 20 条，滑到底部附近加载下一批；设置变化时重新获取；标题行「看第几楼」填了楼号时只显示该楼与前一条；放大抽屉顶部吸顶的 `#preview-drawer-floor` 与卡片上的 `#preview-floor` 共用同一个值，改任一边都更新两边、副标题和两处预览；放大预览滚到该楼后，1.5 秒内抽屉内容尺寸变化（段落 `content-visibility` 补排版）就重新对齐，用户滚轮、触摸、按键或按下指针即停止
+   - 放大查看：`previewMessages(settings, floorCount)`，界面每批渲染 20 条，滑到底部附近加载下一批；设置变化时重新获取；「看第几楼」只在放大抽屉顶部（`#preview-drawer-floor`），填了楼号就滚到该楼；滚到后，1.5 秒内抽屉内容尺寸变化（段落 `content-visibility` 补排版）就重新对齐，用户滚轮、触摸、按键或按下指针即停止
    - 整理标签抽屉：打开时按 `tagScan` 调 `scanTagTree({start,end})`（首次打开才识别，之后留着上次结果），抽屉为底部抽屉（`resizable`，初始高 50dvh）；每行一个下拉，显示值由当前 `keepRules` / `replaceRules` 反推（规则不全在就算不处理）；改下拉即撤掉该标签三种处理方式生成的规则、写入新规则、更新 `tagPlan` 并 `saveSettings`，随后刷新规则列表与预览；规则列表或叠加状态变化时，抽屉开着就跟着重画；底部计数与入口行只算规则仍在的 `tagPlan` 条目；手动输入的标签名走 `tagRules(name)`，识别结果里已有的不重复加；存过处理方式但这次没识别到、也不是这次手动输入的标签标「这次没识别到」，点「重新识别」且识别成功后对它们逐个 `setTagAction(name,'')` 撤掉规则并移出列表（叠加预设时不清）；底部「首楼」下拉列出成对标签，当前值取 `getFirstFloorTag()`，改选调 `setFirstFloorTag(name)` 后重新识别并刷新预览
    - AI 辅助（`src/ui/page/ai-rules.js`）：打开抽屉 `getAiContext()`；生成 `suggestRules({request, mode, rules})`，期间锁住需求输入框；候选用 `isValidRule` 标无效，`previewMessages({...settings, rules: [...rules, ...有效候选]}, 2)` 预览；「添加到规则」由界面去重后写入并保存。关闭抽屉或弹窗不调用 `cancelSuggestRules`，生成继续，结果留在抽屉；抽屉关着时结束会提示，弹窗开着用面板提示消息，弹窗关着用宿主 `toastr`
    - 点击导出：`exportFile(settings)` → 成功提示「已导出 N 条消息」
@@ -135,16 +135,18 @@ ST-YaKit-chat/
 7. 润色页（`src/ui/page/polish.js`）：
    - 打开时 `loadSettings()`、`getContext()`、`presets.list()`、`styles.list()` + `getActiveId()`、`getJob()`；没有任务时 `planSegments(settings)` 显示按楼层的原文预览与「约 N 次请求」（段数），设置或导出页设置变化时重新分段
    - 首次 `getJob()` 可能同步返回 null 而服务器结果仍在读取，读回后由 `onJobChange` 推送；界面据此切换到结果视图
-   - 「开始润色」`start(settings)` 只润色第 1 段后进入 `review`；「继续润色」`resume()`；「停止」`stop()`；整段「重新润色」`retrySegment(index)`；选中楼层后「重新润色选中的楼层」`estimateRedo(floors)` 显示次数，`redoFloors(floors)` 执行；逐楼修改 `editFloor(floor, text)`；「润色新增部分」`appendNew()`；「清空结果」`clearJob()`；全部段 done 后「导出」`exportFile({fileName})`，没润色完时 `exportFile({partial: true})` 只导出已完成的楼
-   - 润色设置抽屉：导出预设（`presetId`，含 `export`）、文风（直接调用 `styles.activate`，不锁定）、楼层范围、每次发送（`chunkMode` / `chunkFloors`）、带上用户发言（`userContext`，默认关）、文件名；已有任务时锁住导出预设、楼层范围、每次发送
+   - 「开始润色」`start(settings)` 只润色第 1 段后进入 `review`；看第 1 段时可写要求（`saveTaskInputs`）、换文风，再「按要求重写第 1 段」`retrySegment(0)`；「继续润色」「重试失败的 N 段」`resume()`；「停止」`stop()`；整段「重新润色」`retrySegment(index)`；选中楼层后「重新润色选中的楼层」`estimateRedo(floors)` 显示次数，`redoFloors(floors)` 执行；逐楼修改 `editFloor(floor, text)`；「润色新增部分」`appendNew()`；「清空结果」`clearJob()`；全部段 done 后「导出」`exportFile({fileName})`，没润色完时 `exportFile({partial: true})` 只导出已完成的楼
+   - 提醒位 `#polish-tip` 同一时间只显示一条：结果来自别的聊天 → `sourceChanged` → `newFloors` → 原文里有标签（可直接打开「整理标签」）
+   - 润色设置抽屉：文风（直接调用 `styles.activate`）、补充要求与参考材料、导出预设（`presetId`，含 `export`）、楼层范围；折叠「接口与提示词」（`apiUI.setAssistant('polish')`）、「更多」（`chunkMode` / `chunkFloors`、`worldInfo`、`userContext`、文件名）。已有结果时都能改；与 `job.settings` 不同时按钮写「按新设置重来」，确认后 `start(settings)`
    - 进度、限速倒计时（`waitUntil`）、首段完成 / 结束 / 自动停止的提示由界面根据任务快照完成；弹窗关着时用宿主 `toastr`
 8. 预设（`src/ui/page/preset.js` 导出预设、`src/ui/page/style-preset.js` 文风预设）：
-   - 卡片右上角分段切换「导出预设 / 文风预设」；「备份全部」「从备份恢复」在卡片上方
-   - 导出预设：界面存进预设的内容是 `types / format / labels / illustrated / stripComments / commentText / mode / rules / keepRules / replaceRules / tagPlan`，「已修改」按这几项比对；打开面板和切到预设页时 `list()` + `getActiveIds()`；点一行把这一套加进来或拿掉 → `activate(ids)` → 用返回的 settings 刷新导出页（`window.YaKitExportPage.replaceState`）；只用一套且有未保存改动时换预设先确认；「已修改」「保存」「还原」只在单套时显示，多套时行尾写「叠加中」；「更新预设」→ `update(activeId, content)`；叠加时底部按钮变成「存为新预设」；存为新预设：`suggestName()` 预填 → `create(name, content)` → `activate(新 id)`
+   - 顶部分段切换「导出预设 / 文风」；备份和恢复在设置页「备份与恢复」
+   - 导出页点「存为预设」时发 `yakit-preset-create`，由预设页弹窗输入名字，不离开导出页
+   - 导出预设：界面存进预设的内容是 `types / format / labels / illustrated / stripComments / commentText / mode / rules / keepRules / replaceRules / tagPlan`，「已修改」按这几项比对；打开面板和切到预设页时 `list()` + `getActiveIds()`；点一行把这一套加进来或拿掉 → `activate(ids)` → 用返回的 settings 刷新导出页（`window.YaKitExportPage.replaceState`）；换预设或叠加会盖掉没保存的改动时先确认，取消后选择退回原样；没用预设但写过规则时也确认；「已修改」「保存」「还原」只在单套时显示，多套时行尾写「叠加中」；「更新预设」→ `update(activeId, content)`；叠加时底部按钮变成「存为新预设」；存为新预设：`suggestName()` 预填 → `create(name, content)` → `activate(新 id)`
    - 导出页底部下拉是多选（`<yakit-select multiple>`），按钮上写「N 套叠加」，`change` 事件取 `detail.values`
-   - 文风预设：`styles.list()` + `getActiveId()`；点一行 `activate(id|null)`；新建 / 编辑抽屉输入时 `check(draft)`，保存 `save(draft)`；复制 `duplicate`、导出 `exportStyle`、删除 `remove`、导入 `importStyle(text)`；变化后派发 `yakit-style-change`，润色页刷新文风下拉
-   - 导入 / 从备份恢复：界面选文件读文字 → `importPreset(text)` / 确认后 `restoreBackup(text)`；恢复后 `exportUI.loadSettings()` 刷新导出页，并应用返回的 `uiPrefs`
-   - 备份全部：界面读取 `yakit-theme`、`yakit-nav`、`yakit-theme-switch` 作为 `uiPrefs` → `exportBackup(uiPrefs)`
+   - 文风：`styles.list()` + `getActiveId()`；点一行 `activate(id|null)`；新建 / 编辑抽屉输入时 `check(draft)`，保存 `save(draft)`；复制 `duplicate`、导出 `exportStyle`、删除 `remove`、导入 `importStyle(text)`；变化后派发 `yakit-style-change`，润色页刷新文风下拉
+   - 导入 / 恢复：界面选文件读文字 → `importPreset(text)` / 确认后 `restoreBackup(text)`；恢复后 `exportUI.loadSettings()` 刷新导出页、应用返回的 `uiPrefs`，并发 `yakit-style-change`、`yakit-restore` 让文风和提示词列表重新读取
+   - 备份：界面读取 `yakit-theme`、`yakit-nav`、`yakit-theme-switch` 作为 `uiPrefs` → `exportBackup(uiPrefs)`
 9. 设置页（`src/ui/page/settings.js`、`src/ui/page/notice.js`）：
    - 「更新」：切到设置页时 `updater.checkUpdate()`，一分钟内不重复自动检查；已是最新或检查失败时按钮为「检查更新」；有新版本时「更新」→ `updater.update()` → `updated: true` 时约 1.2 秒后 `parent.location.reload()`；失败在按钮下方显示 `error.message`；未提供 `updater` 时不显示这一行
    - 「更新公告」按钮：打开抽屉先 `notice.listInstalled()`，再 `notice.fetchNewer()`，新版本条目标「还没更新」排在最上；读取失败显示危险提示框。面板加载后收到页签消息时，比较 `localStorage` 的 `yakit-notice-seen` 与 `YaKitChat.version`：记录存在且不同、已安装公告里有当前版本时自动弹出一次；没有记录（首次安装）只写入不弹
@@ -153,9 +155,9 @@ ST-YaKit-chat/
 10. 设置页里的 API 部分（`src/ui/page/api.js`，原「API 管理」页）：
    - 切到设置页时 `listProfiles()` + `getActiveProfileId()`、`listCorePrompts()`、`getAssistant('regex'|'polish')`、`getRequestSettings()`
    - 配置抽屉：输入时 `checkProfile(draft)`，保存 `saveProfile(draft)`；「获取模型」`fetchModels(draft)`、「测试连接」`testConnection(draft)`
-   - 助手卡片：三个下拉分别写 `setAssistant(kind, {profile})`、`{jailbreak}`、`{rules}`，选项来自 `listProfiles()` 与 `listPrompts('jailbreak'|kind)`，「跟随使用中」后面显示各自 `getActivePromptId` 指向那条的名字；采样参数输入框离开时 `setAssistant(kind, {sampling: {某项: 数字|null}})`，空着为 null
-   - 自定义提示词卡片：分段切换 `jailbreak` / `regex` / `polish`，切换后 `listPrompts(kind)` + `getActivePromptId(kind)`；点某一行 `activatePrompt(kind, id)`；行尾按钮编辑、复制 `duplicatePrompt`、删除 `removePrompt`（内置那条不显示删除）；「新建提示词」和「编辑」共用一个抽屉（名称 + 正文），保存前 `checkPrompt(kind, draft)`，保存 `savePrompt(kind, draft)`，新建成功后自动 `activatePrompt`；只有内置那条显示「恢复默认」，点了把 `listCorePrompts()` 给的 `defaultText` 填进输入框（不直接写盘，保存才生效）；折叠行尾按 `listCorePrompts()` 的 `modified` 写「自定义 N 类 / 默认」
-   - 参数卡片：超时离开输入框、重试点选即 `setRequestSettings(patch)`
+   - 助手：分段选「润色 / AI 辅助」（`polish` / `regex`），接口、破限词两个下拉分别写 `setAssistant(kind, {profile})`、`{jailbreak}`；「高级」里的采样参数离开输入框时 `setAssistant(kind, {sampling: {某项: 数字|null}})`；「重置参数」用 `resetAssistant(kind)` 取默认采样，接口和提示词的选择写回原样
+   - 提示词：分段切换 `jailbreak` / `polish` / `regex`，切换后 `listPrompts(kind)` + `getActivePromptId(kind)`；点某一行 `activatePrompt(kind, id)`，润色和 AI 辅助同时把对应助手的 `rules` 设回 `follow`，保证点了就生效；行尾按钮编辑、复制 `duplicatePrompt`、删除 `removePrompt`（内置那条不显示删除）；「新建提示词」和「编辑」共用一个抽屉（名称 + 正文），保存前 `checkPrompt(kind, draft)`，保存 `savePrompt(kind, draft)`，新建成功后自动 `activatePrompt`；只有内置那条显示「恢复默认」，点了把 `listCorePrompts()` 给的 `defaultText` 填进输入框（不直接写盘，保存才生效）；折叠行尾按 `listCorePrompts()` 的 `modified` 写「自定义 N 类 / 默认」
+   - 请求参数：超时离开输入框、重试点选即 `setRequestSettings(patch)`
 
 <details>
 <summary>边界情况</summary>
@@ -283,9 +285,10 @@ ST-YaKit-chat/
 | --- | --- |
 | 固定三条 | `jailbreak` 通用破限词（system，完整正文，允许空 / 纯空白，空白时不发送 system）；`regex` 正则提示词、`polish` 润色提示词（user，只可编辑规则与要求，非空白）；每条返回 `{id,name,target,text,defaultText,modified}`，顺序固定 |
 | 默认与修改 | `defaultText` 为源码默认原文；`modified` 用严格字符串不等、不 trim；恢复默认后 `text===defaultText`、`modified=false` |
-| 消息组装 | system（仅通用正文非空白）+ 一条 user：助手规则 → 本次任务与材料标题 → 程序固定的标签说明 → 本次具体材料 → 程序固定的输出格式；标签说明与输出格式不因编辑规则而移除，模型是否遵循需真实测试；没有 assistant 预填充 |
+| 消息组装 | 正则：system（仅通用正文非空白）+ 一条 user（规则 → 标签说明 → 材料 → 输出格式）。润色：system = 破限词 + 润色规则 + 标签说明 + 输出格式，user = 本次材料 + `<original>` + 末尾一段提醒（要写哪几楼、共几楼）。标签说明与输出格式不因编辑规则而移除；没有 assistant 预填充 |
 | 正则材料 | 需求、delete/keep、已有规则（普通文字标题）及 `<sample floor="原楼号">原文</sample>`；样本为当前聊天最后一条可见 AI 楼层，不取隐藏楼层或旁白，不截断 |
-| 润色材料 | 可选 `<style>` 文风、`<previous>` / `<next>` 前后参考（各最多 300 码点，优先已润色文）、`<original><floor n="原楼号">原文</floor></original>`；只输出对应 `<floor>` |
+| 润色材料 | 可选 `<style>` 文风、补充要求、参考材料、世界书、前情摘要、前一楼结尾、`<finished_part>`（续写时已写好的部分）、`<previous>` / `<next>` 前后参考（各最多 300 码点，优先已润色文）、`<original><floor n="原楼号">原文</floor></original>`；输出对应的 `<floor>`，末尾附 `<summary>` 前情摘要（400 字内） |
+| 润色输出的容错 | 去掉开头的 `<think>` 草稿；`<summary>` 写进楼里时剥出来；最后一楼漏写 `</floor>` 但有摘要时算写完；一楼都没写完整且不是长度截断时按格式不对重试，重试时把上次失败的原因告诉模型 |
 | 旧破限词 | 两个助手固定使用通用内置 id；旧 Gemini / DeepSeek 未编辑默认条目迁移为通用，改过的保留为普通记录，不进入助手请求；旧中文默认仅在无编辑标记且逐字匹配时更新为英文 |
 | 助手接口 | `getAssistant(kind)` 返回 `{profile,sampling}`；profile 为 follow / main / 有效副 API id；旧悬空 profile 只读回退 follow，保存无效 id 拒绝；旧 jailbreak / prompt 字段保留但不参与，新 setter 传入拒绝 |
 | `setAssistant` | 局部合并，两个助手独立；profile 改变不清 sampling；任一参数不合法或保存排队失败整个 patch 回滚；apiUI 返回中文 Error，不承诺保留内部 code / field |
@@ -440,7 +443,7 @@ ST-YaKit-chat/
 | `corePrompts` | 源码默认（jailbreak 英文纯文本，regex / polish 中文规则） | 固定三条提示词正文与编辑标记 |
 | `prompts.jailbreak` | 通用内置条目 | 破限词库；助手请求用 `activeId` 指向的那条（没选过或选的被删了回到内置那条），正文为空时这次不发 |
 | `prompts.regexAssist` / `prompts.polishAssist` | 各一条内置条目 | 正则助手、润色助手的提示词库；首次读取时把原来的 `corePrompts.regex` / `.polish` 迁进内置条目，内置条目不能删，删掉正在用的那条会回到内置那条 |
-| `prompts.style` | `[]`，activeId null | 文风预设库（`styles` 接口操作） |
+| `prompts.style` | 内置 4 条（克制白描、细腻言情、轻快日常、古风），activeId null | 文风库（`styles` 接口操作）；内置条目只补一次，由 `styleStartersSeeded` 标记，删掉后不会再出现 |
 | `assistants.regex` / `assistants.polish` | `{profile:'follow', sampling:{五项 null}}` | 两个助手独立 |
 | `requestSettings` | `{timeoutSeconds:360, retries:1, maxTokens:65535}` | 超时 30–1800 整数秒，重试 0–3，maxTokens（润色每次请求的输出上限）1024–1000000 整数 |
 | `polishUI` | `{allFloors:true,start:'',end:'',presetId:'export',chunkMode:'balanced',chunkFloors:10,fileName:''}` | 润色设置；`loadSettings()` 未保存过返回 null |
@@ -467,7 +470,7 @@ ST-YaKit-chat/
 | `yakit-theme` | `fir` | 主题 id：`tavern`（跟随ST）、`light`、`dark`、`fir`、`fig`、`olive`、`orange`、`miemie`（咩咩）、`neon`（霓虹夜城） |
 | `yakit-nav` | `auto` | 导航栏位置 `auto` / `top` / `bottom` |
 | `yakit-theme-switch` | `auto` | 设置页主题选择区 `auto` / `icon` / `select` |
-| `yakit-tavern-theme` | 首次使用时生成 | 「跟随ST」取色结果与美化指纹 |
+| `yakit-tavern-theme-v2` | 首次使用时生成 | 「跟随ST」取色结果与美化指纹 |
 | `yakit-error-log` | 空 | 报错记录，最多 50 条，弹窗与面板共用 |
 | `yakit-notice-seen` | 首次打开时写入当前版本 | 看过更新公告的版本号，判断更新后是否自动弹出 |
 | `yakit-error-seen` | 无 | 看过报错记录时最新一条的时间戳，判断设置页签要不要点提醒小圆点 |
@@ -493,7 +496,7 @@ ST-YaKit-chat/
 
 | 接口 | 参数、返回与错误 |
 | --- | --- |
-| `getChatInfo()` | 同步返回 `{status, floorCount}`，`status` 只有 `ok` / `none`。有角色 ID 且聊天为数组时为 `ok/实际条数`，空聊天为 `ok/0`；无宿主、未选角色或缺少聊天数组为 `none/0`。宿主读取异常向调用方抛出。 |
+| `getChatInfo()` | 同步返回 `{status, floorCount, chatId}`，`status` 只有 `ok` / `none`；`chatId` 用来判断是不是换了聊天。有角色 ID 且聊天为数组时为 `ok/实际条数`，空聊天为 `ok/0`；无宿主、未选角色或缺少聊天数组为 `none/0`。宿主读取异常向调用方抛出。 |
 | `previewMessages(settings={}, count=2)` | 同步返回最后 `count` 条 `{floor,type,name,text}`，保持原顺序。`count` 必须为非负整数，0 返回空数组，否则非法值抛中文 `TypeError`。无聊天、空聊天及三类全关返回 `[]`；参数或消息结构错误抛出。 |
 | `countComments(settings={})` | 同步返回 number：按设置读取并清洗完三组规则后、处理注释之前，导出范围里闭合的 HTML 注释 `<!-- … -->` 共几处（没闭合的 `<!--` 不算），不受 `stripComments` / `commentText` 影响。无聊天返回 0；设置非法抛出。只读。 |
 | `isValidRule(source)` | 同步返回 boolean。非字符串、空白或无效正则返回 false。 |
@@ -1186,7 +1189,7 @@ async function testDraftModel(draft) {
 **返回值和同步性速查**
 
 - `polishUI` 共 18 项：同步的 getChatInfo/onChatChanged/loadSettings/saveSettings/getJob/onJobChange/estimateRedo；Promise 的 getContext/planSegments/start/resume/retrySegment/stop/clearJob/editFloor/redoFloors/appendNew/exportFile。两个订阅函数返回取消订阅函数。getContext 返回 `{apiName,model,usingMainApi,jailbreakName,styleName}`，不返回密钥或正文。
-- job 为 `{id,status,chatName,isCurrentChat,stopReason,waitUntil,newFloors,segments}`。段为 `{index,startFloor,endFloor,chars,original,polished,status,error,resumeFloor,shortFloors,floors}`；楼为 `{floor,original,polished,status,edited,short}`。楼状态 pending/running/done；段另有 failed；任务状态 running/review/stopped/finished。空正文结果不是合格 done。返回快照独立，不应通过修改返回对象保存。
+- job 为 `{id,status,chatName,isCurrentChat,stopReason,waitUntil,newFloors,sourceChanged,settings,format,segments}`；`sourceChanged` 表示原聊天有楼层被改过或删过、不能直接追加，`settings` / `format` 是这份结果用的设置和导出格式。段为 `{index,startFloor,endFloor,chars,original,polished,status,error,resumeFloor,shortFloors,floors}`；楼为 `{floor,original,polished,status,edited,short}`。楼状态 pending/running/done；段另有 failed；任务状态 running/review/stopped/finished。空正文结果不是合格 done。返回快照独立，不应通过修改返回对象保存。
 - `styles` 共 9 项：list/getActiveId/activate/check/save/duplicate/remove/importStyle 同步，exportStyle 返回 Promise；均可用 await。check 返回 `{errors:{name?,text?}}`；save/duplicate/importStyle 返回 style，activate 返回 id|null，remove 返回 true。
 - `apiUI` 的公开操作统一 Promise，包括 listCorePrompts/saveCorePrompt/resetCorePrompt、getAssistant/setAssistant/resolveAssistant、getRequestSettings/setRequestSettings。resolveAssistant 返回无密钥的 `{profile:{id,name,model,usingMainApi},jailbreak:{id,name}|null}`，polish 另有 `prompt:{id,name}|null` 表示当前文风。
 - `presets` 公开操作统一 Promise，原导出预设 API 未改签名；`notice` 两个读取接口也均为 Promise。
@@ -1204,7 +1207,7 @@ async function testDraftModel(draft) {
 
 - `saveTaskInputs(patch)` 只接受 `instructions`、`references` 两个键，未知键报错；空对象只返回当前值；润色进行中或保存中报错，不写入。
 - 读取失败时报错，不当作空值；旧文件缺项补默认值。
-- `start`、`resume`、`retrySegment`、`redoFloors`、`appendNew` 在操作开始时读回已保存输入，与接口、采样、破限词、文风、润色提示词一起固定为本轮快照；本轮的续写、格式重试、限速重试沿用。
+- `start`、`resume`、`retrySegment`、`redoFloors`、`appendNew` 在操作开始时读回已保存输入，与接口、采样、破限词、文风、润色提示词一起固定为本轮快照；`retrySegment(0)` 在看第 1 段效果时重写，成功后仍停在 `review`；本轮的续写、格式重试、限速重试沿用。
 - user 组装顺序：文风 `<style>` → `<task_requirements>` → `<style_reference n>` / `<context_reference n>`（按列表顺序，n 从 1 起）→ 前一楼结尾 / 衔接参考 → `<original>`；没有内容的块整块省略。
 - `clearJob()` 同时删除输入文件；不进预设备份。
 
@@ -1239,7 +1242,7 @@ console.log(await polish.getTaskInputs());
 | `polishUI` settings `worldInfo: boolean` | 默认 `false`，不锁定；每轮开始按已保存的润色设置读取。开启时每次请求用 `SillyTavern.getContext().getWorldInfoPrompt(本次楼层原文倒序数组, maxContext（缺省 8192）, true)` 扫描（dry run，不触发宿主事件），`worldInfoString` 去首尾空白非空时以「世界书（仅供理解设定，不输出）：」`<world_info>` 放在参考材料之后、衔接片段之前；宿主没有该函数或扫描出错时省略 |
 | `apiUI.resetAssistant(kind)` | `kind` 为 `regex` / `polish`；保存 `profile: 'follow'` 与默认采样（正则 `temperature: 0.8`、润色 `0.95`，其余 `null`），返回 `{ profile, sampling }`；其他 kind 报错 |
 | 默认温度 | 读取助手设置时，已保存的 sampling 缺 `temperature` 键才补默认值；用户清空后保存的 `null` 保持不设置 |
-| 默认提示词 | `ASSISTANT_PROMPTS` 的可编辑规则部分重写；材料标签说明与输出格式不变；`corePrompts` 里没有保存过正文的直接使用新默认 |
+| 默认提示词 | `ASSISTANT_PROMPTS` 的可编辑规则部分重写；材料标签说明与输出格式不变；`corePrompts` 里没有保存过正文的直接使用新默认；保存过但与旧默认（`LEGACY_ASSISTANT_RULES`）逐字相同的，也自动换成新默认 |
 
 ```js
 const api = globalThis.YaKitChat.apiUI;
@@ -1254,7 +1257,7 @@ polish.saveSettings({ ...(polish.loadSettings() ?? {}), worldInfo: true });
 - 文本导出页：导出预览、正则匹配、导出设置抽屉（楼层范围、消息类型、格式、文件名）、TXT / Markdown / EPUB 导出
 - 弹窗外壳：魔法棒入口、上方文字页签 / 下方图标导航、九套主题、设置页（更新、主题、导航栏位置；组件示例默认隐藏）
 - 插件更新：`updater` 两个接口
-- 导出预设：列表、切换、重命名、复制、导出、删除、导入、备份全部、从备份恢复，导出页底部下拉框与「更新预设」（单套切换部分已复测，叠加为 v0.7.0 新增）
+- 导出预设：列表、切换、重命名、复制、导出、删除、导入，备份与恢复，导出页底部下拉框与「更新预设」（单套切换部分已复测，叠加为 v0.7.0 新增）
 
 **已实现并接入界面，未经整体复测（v0.7.0 新增，不需要 AI 请求）**
 - 整理标签抽屉：指定楼层识别、嵌套结构、四种处理方式（选了即写入规则）、手动加标签、底部抽屉拖动调高度。真实页面只读核对通过（210 层聊天识别出 20 项、无重复、嵌套正确，下拉与折叠正常，下拉值与现有规则一致，拖动调高度正常）；改下拉会写用户设置，未在真实环境执行，导出结果未验证
