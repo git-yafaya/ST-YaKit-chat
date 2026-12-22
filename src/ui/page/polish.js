@@ -89,6 +89,9 @@
   const CHUNK_LABELS = { fewer: '省次数', balanced: '均衡', quality: '重质量' };
   const CHECK_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
 
+  // 点「开始」后同一位置马上变成「停止」，这段时间内不响应点击，防止连点两下刚开始就停掉
+  const STOP_GUARD_MS = 400;
+
   const defaults = {
     allFloors: true,
     start: '',
@@ -490,6 +493,8 @@
 
   /* ---------- 底部操作条 ---------- */
 
+  let stopReadyAt = 0;
+
   function renderBar() {
     const run = $('polish-run');
     const stop = $('polish-stop');
@@ -503,6 +508,7 @@
     const doneFloors = allFloors().filter((item) => item.status === 'done').length;
 
     const primary = (button, on) => (on ? button.setAttribute('variant', 'primary') : button.removeAttribute('variant'));
+    if (running() && stop.hidden) stopReadyAt = Date.now() + STOP_GUARD_MS;
     stop.hidden = !running();
     run.hidden = false;
     exportButton.hidden = false;
@@ -978,7 +984,7 @@
 
   $('polish-stop').addEventListener('click', async () => {
     const button = $('polish-stop');
-    if (!ready() || !running() || button.hasAttribute('loading')) return;
+    if (!ready() || !running() || button.hasAttribute('loading') || Date.now() < stopReadyAt) return;
     button.setAttribute('loading', '');
     try {
       await service().stop();
