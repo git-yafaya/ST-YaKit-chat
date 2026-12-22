@@ -284,13 +284,9 @@ async function retrySegment(index) {
         }
         const generate = await generatorFor(entry, context);
         const segment = next.job.segments[index];
-        for (const floor of segment.floors) Object.assign(floor, { polished: null, edited: false, short: false, status: 'pending' });
-        syncSegment(segment);
-        segment.status = 'pending';
-        segment.error = null;
-        segment.summary = null;
+        // 旧结果和前情摘要留到新结果写回才替换，请求失败时不丢；仍走整段请求，保留和上一段的衔接。
         await replace(entry, next);
-        return launch(entry, batchesFor([segment]), generate);
+        return launch(entry, batchesFor([segment]), generate, { keepResults: true });
     });
 }
 

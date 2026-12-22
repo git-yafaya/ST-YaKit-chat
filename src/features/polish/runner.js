@@ -1,7 +1,9 @@
 import { applyFloorText, syncSegment } from './floors.js';
 import { PREVIOUS_CHARS } from './generate.js';
 
-export async function runBatches({ job, batches, generate, signal, isActive, checkpoint, onWait, review = false, redo = false }) {
+// keepResults：整段重新润色时先保留旧结果，请求成功的楼层才被新结果替换，失败时原样留着。
+export async function runBatches({ job, batches, generate, signal, isActive, checkpoint, onWait, review = false, redo = false, keepResults = false }) {
+    const replacing = redo || keepResults;
     const active = () => isActive() && !signal?.aborted;
     const allFloors = job.segments.flatMap(segment => segment.floors);
     const tail = text => Array.from(text || '').slice(-PREVIOUS_CHARS).join('');
@@ -17,11 +19,11 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
         }
         return null;
     };
-    let failures = 0, failed = false;
+    let failures = 0, failed = false, lastError = null;
     for (const batch of batches) {
         if (!active()) return;
         // 重做按本轮完成量推进，旧结果的 done 状态不能跳过请求。
-        const floors = redo ? batch.floors : batch.floors.filter(floor => floor.status !== 'done');
+        const floors = replacing ? batch.floors : batch.floors.filter(floor => floor.status !== 'done');
         const limitBudget = { waitedSeconds: 0 };
         const references = structuredClone(batch.references ?? []);
         for (const floor of floors) floor.status = 'running';
@@ -67,7 +69,7 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
             }
         }
         if (!active()) return;
-        for (const floor of floors.slice(completed)) floor.status = redo && floor.polished != null ? 'done' : 'pending';
+        for (const floor of floors.slice(completed)) floor.status = replacing && floor.polished != null ? 'done' : 'pending';
         for (const segment of batch.segments) {
             syncSegment(segment);
             if (segment.floors.every(floor => floor.status === 'done')) Object.assign(segment, { status: 'done', error: null });
@@ -75,6 +77,7 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
         }
         failures = error ? failures + 1 : 0;
         failed ||= Boolean(error);
+        if (error) lastError = error;
         job.waitUntil = null;
         await checkpoint(batch.segments);
         if (!active()) return;
@@ -88,10 +91,14 @@ export async function runBatches({ job, batches, generate, signal, isActive, che
     if (!active()) return;
     const pending = job.segments.some(segment => segment.status === 'pending');
     const reviewFailed = review && job.segments[0].status !== 'done';
-    job.status = review ? (reviewFailed ? 'stopped' : 'review') : pending || (redo && failed) ? 'stopped' : 'finished';
+    // 本来就没有旧结果的段照常标成失败，不提示“已保留”。
+    const kept = keepResults && failed && batches.every(batch => batch.segments.every(segment => segment.status === 'done'));
+    job.status = review ? (reviewFailed ? 'stopped' : 'review') : pending || (redo && failed) || kept ? 'stopped' : 'finished';
+    const cause = lastError?.message ? `：${lastError.message}` : '';
     job.stopReason = reviewFailed ? '第 1 段润色失败，请检查提示后继续'
-        : redo && failed ? '部分选中楼层润色失败，已保留原结果，请重新选择这些楼层重做'
-            : !review && pending ? '还有等待中的段落，请继续润色' : null;
+        : redo && failed ? `部分选中楼层润色失败，已保留原结果，请重新选择这些楼层重做${cause}`
+            : kept ? `这一段重新润色失败，没写出来的楼层已保留原结果，可以再点一次「重新润色」${cause}`
+                : !review && pending ? '还有等待中的段落，请继续润色' : null;
     job.waitUntil = null;
     await checkpoint();
 }
