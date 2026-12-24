@@ -1,0 +1,363 @@
+{
+ "frames": [
+  "home",
+  "extOpen-hover",
+  "extOpen",
+  "extAdd-hover",
+  "extAdd",
+  "url",
+  "install-hover",
+  "install",
+  "confirm-hover",
+  "confirm",
+  "reloaded",
+  "wandOpen-hover",
+  "wandOpen",
+  "panelOpen-hover",
+  "panelOpen",
+  "previewEnd",
+  "tagOpen-hover",
+  "tagOpen",
+  "thinkingOpen-hover",
+  "thinkingOpen",
+  "thinkingPick-hover",
+  "thinkingPick",
+  "contentOpen-hover",
+  "contentOpen",
+  "contentPick-hover",
+  "contentPick",
+  "statusOpen-hover",
+  "statusOpen",
+  "statusPick-hover",
+  "statusPick",
+  "tagDone-hover",
+  "tagDone",
+  "settingsOpen-hover",
+  "settingsOpen",
+  "settingsDone-hover",
+  "settingsDone",
+  "exportGo-hover",
+  "exportGo",
+  "presetNew-hover",
+  "presetNew",
+  "presetName",
+  "presetSave-hover",
+  "presetSave",
+  "bookSettings-hover",
+  "bookSettings",
+  "epub-hover",
+  "epub",
+  "namesOpen-hover",
+  "namesOpen",
+  "chapters",
+  "bookDone-hover",
+  "bookDone",
+  "toPolish-hover",
+  "toPolish",
+  "polishSettings-hover",
+  "polishSettings",
+  "styleOpen-hover",
+  "styleOpen",
+  "stylePick-hover",
+  "stylePick",
+  "polishDone-hover",
+  "polishDone",
+  "polishRun-hover",
+  "polishRun",
+  "firstDone",
+  "feedback",
+  "polishMore-hover",
+  "polishMore",
+  "allDone",
+  "polishExport-hover",
+  "polishExport",
+  "toSettings-hover",
+  "toSettings",
+  "themeOpen-hover",
+  "themeOpen",
+  "christmas-hover",
+  "christmas",
+  "backToExport-hover",
+  "backToExport"
+ ],
+ "taps": {
+  "extOpen": {
+   "x": 959,
+   "y": 0.9,
+   "w": 37.5,
+   "h": 33.2
+  },
+  "extAdd": {
+   "x": 1077.2,
+   "y": 46,
+   "w": 116.8,
+   "h": 27
+  },
+  "install": {
+   "x": 786.5,
+   "y": 592.5,
+   "w": 87,
+   "h": 29
+  },
+  "confirm": {
+   "x": 698.4,
+   "y": 592,
+   "w": 98.4,
+   "h": 28
+  },
+  "wandOpen": {
+   "x": 437.5,
+   "y": 858.5,
+   "w": 34.5,
+   "h": 34.5
+  },
+  "panelOpen": {
+   "x": 440.5,
+   "y": 821.3,
+   "w": 140.1,
+   "h": 34.3
+  },
+  "tagOpen": {
+   "x": 1002,
+   "y": 624,
+   "w": 70,
+   "h": 28
+  },
+  "thinkingOpen": {
+   "x": 1099,
+   "y": 569,
+   "w": 116,
+   "h": 28
+  },
+  "thinkingPick": {
+   "x": 1104,
+   "y": 700,
+   "w": 106,
+   "h": 46
+  },
+  "contentOpen": {
+   "x": 1099,
+   "y": 610,
+   "w": 116,
+   "h": 28
+  },
+  "contentPick": {
+   "x": 1104,
+   "y": 553,
+   "w": 106,
+   "h": 46
+  },
+  "statusOpen": {
+   "x": 1099,
+   "y": 651,
+   "w": 116,
+   "h": 28
+  },
+  "statusPick": {
+   "x": 1104,
+   "y": 548,
+   "w": 106,
+   "h": 46
+  },
+  "tagDone": {
+   "x": 1163,
+   "y": 765,
+   "w": 56,
+   "h": 32
+  },
+  "settingsOpen": {
+   "x": 944,
+   "y": 746,
+   "w": 104,
+   "h": 32
+  },
+  "settingsDone": {
+   "x": 685,
+   "y": 765,
+   "w": 56,
+   "h": 32
+  },
+  "exportGo": {
+   "x": 1060,
+   "y": 746,
+   "w": 107,
+   "h": 32
+  },
+  "presetNew": {
+   "x": 677,
+   "y": 748,
+   "w": 92,
+   "h": 28
+  },
+  "presetSave": {
+   "x": 903,
+   "y": 534.2,
+   "w": 56,
+   "h": 32
+  },
+  "bookSettings": {
+   "x": 944,
+   "y": 746,
+   "w": 104,
+   "h": 32
+  },
+  "epub": {
+   "x": 563.1,
+   "y": 253.8,
+   "w": 84.4,
+   "h": 30
+  },
+  "namesOpen": {
+   "x": 381,
+   "y": 428.8,
+   "w": 356,
+   "h": 40
+  },
+  "bookDone": {
+   "x": 685,
+   "y": 765,
+   "w": 56,
+   "h": 32
+  },
+  "toPolish": {
+   "x": 760,
+   "y": 103.5,
+   "w": 54,
+   "h": 30
+  },
+  "polishSettings": {
+   "x": 1095,
+   "y": 184,
+   "w": 66,
+   "h": 28
+  },
+  "styleOpen": {
+   "x": 537,
+   "y": 220,
+   "w": 200,
+   "h": 28
+  },
+  "stylePick": {
+   "x": 542,
+   "y": 305,
+   "w": 190,
+   "h": 46
+  },
+  "polishDone": {
+   "x": 685,
+   "y": 765,
+   "w": 56,
+   "h": 32
+  },
+  "polishRun": {
+   "x": 1063,
+   "y": 746,
+   "w": 104,
+   "h": 32
+  },
+  "polishMore": {
+   "x": 1063,
+   "y": 746,
+   "w": 104,
+   "h": 32
+  },
+  "polishExport": {
+   "x": 1089,
+   "y": 746,
+   "w": 78,
+   "h": 32
+  },
+  "toSettings": {
+   "x": 872,
+   "y": 103.5,
+   "w": 54,
+   "h": 30
+  },
+  "themeOpen": {
+   "x": 421,
+   "y": 397,
+   "w": 758,
+   "h": 52
+  },
+  "christmas": {
+   "x": 1027.4,
+   "y": 591.8,
+   "w": 135.6,
+   "h": 126.8
+  },
+  "backToExport": {
+   "x": 678,
+   "y": 103.5,
+   "w": 80,
+   "h": 30
+  }
+ },
+ "marks": {
+  "address": {
+   "x": 566,
+   "y": 479.5,
+   "w": 468,
+   "h": 28
+  },
+  "installed": {
+   "x": 650,
+   "y": 35,
+   "w": 300,
+   "h": 79
+  },
+  "preview": {
+   "x": 420,
+   "y": 167,
+   "w": 760,
+   "h": 428
+  },
+  "thinking": {
+   "x": 439,
+   "y": 333.765625,
+   "w": 252,
+   "h": 61.78125
+  },
+  "status": {
+   "x": 439,
+   "y": 510.671875,
+   "w": 265.15625,
+   "h": 61.78125
+  },
+  "format": {
+   "x": 381,
+   "y": 250.8,
+   "w": 356,
+   "h": 36
+  },
+  "exported": {
+   "x": 721.4,
+   "y": 159,
+   "w": 157.2,
+   "h": 41.5
+  },
+  "presetSelect": {
+   "x": 429,
+   "y": 748,
+   "w": 340,
+   "h": 28
+  },
+  "chapterList": {
+   "x": 381,
+   "y": 348.8,
+   "w": 356,
+   "h": 272
+  },
+  "polishList": {
+   "x": 435,
+   "y": 218,
+   "w": 730,
+   "h": 490
+  },
+  "feedback": {
+   "x": 439,
+   "y": 515.3,
+   "w": 722,
+   "h": 192.8
+  }
+ }
+}

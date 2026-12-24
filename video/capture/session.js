@@ -15,14 +15,14 @@ export const DESKTOP = { width: 1280, height: 860, deviceScaleFactor: 2 };
 // 不开 isMobile：切换它会让页面刷新，聊天和面板都要重开
 export const MOBILE = { width: 390, height: 780, deviceScaleFactor: 2 };
 
-/** 准备好一切后把会话交给 record；出错时在 failurePath 留一张现场图。 */
-export async function withSession(tavernDir, failurePath, record) {
+/** 准备好一切后把会话交给 record；出错时在 failurePath 留一张现场图。installed 见 startTavern。 */
+export async function withSession(tavernDir, failurePath, record, { viewport = DESKTOP, installed = true } = {}) {
   const model = await startModel(MODEL_PORT);
   let tavern;
   let browser;
   try {
-    tavern = await startTavern(tavernDir, TAVERN_PORT);
-    browser = await puppeteer.launch({ executablePath: (await ensureBrowser()).path, args: ['--lang=zh-CN'], defaultViewport: DESKTOP });
+    tavern = await startTavern(tavernDir, TAVERN_PORT, { installed });
+    browser = await puppeteer.launch({ executablePath: (await ensureBrowser()).path, args: ['--lang=zh-CN'], defaultViewport: viewport });
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -82,6 +82,11 @@ async function prepare(page, url) {
     },
     { name: CHAR, chatName: CHAT_NAME, messages: chat, avatarData: avatar, api: `http://127.0.0.1:${MODEL_PORT}/v1` },
   );
+  await chatReady(page);
+}
+
+/** 等示例聊天显示完、酒馆自己的提示消失。 */
+async function chatReady(page) {
   await page.waitForFunction(count => document.querySelectorAll('#chat .mes').length === count, { timeout: 30_000 }, chat.length);
   await page.waitForFunction(() => !document.querySelector('.toast'), { timeout: 30_000 });
 }
@@ -124,6 +129,14 @@ function createSession(page, url) {
       for (const type of ['input', 'change']) field.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
     }, value);
     await sleep(200);
+  };
+  /** 刷新酒馆网页，再打开示例聊天。 */
+  s.reload = async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.SillyTavern && !document.querySelector('#preloader') && SillyTavern.getContext().characters.length, { timeout: 60_000 });
+    await sleep(1500);
+    await page.evaluate(name => SillyTavern.getContext().selectCharacterById(SillyTavern.getContext().characters.findIndex(item => item.name === name)), CHAR);
+    await chatReady(page);
   };
   s.openPanel = async () => {
     await s.click('#extensionsMenuButton');

@@ -58,6 +58,8 @@ const errors = await withSession(tavernDir, path('../out/失败现场.webp'), as
   await s.click('#third_party_extension_button', 700);
   await page.type('dialog[open] textarea.popup-input, dialog[open] input.popup-input', 'https://github.com/git-yafaya/ST-YaKit-chat');
   await shot('install-url', { ring: page.$('dialog[open] .popup-button-ok'), center: page.$('dialog[open]'), bounds: viewport() });
+  await s.click('dialog[open] .popup-button-ok', 800);
+  await shot('install-confirm', { ring: page.$('dialog[open] .popup-button-ok'), center: page.$('dialog[open]'), bounds: viewport() });
   await s.click('dialog[open] .popup-button-cancel', 600);
   await s.click('#extensions-settings-button .drawer-toggle', 600);
   await s.click('#extensionsMenuButton', 500);

@@ -1,3 +1,6 @@
 node_modules/
 out/
 public/*.wav
+public/capture/
+# 视频的自检跟源码一起提交，不沿用仓库根目录对 test/ 的忽略
+!test/
