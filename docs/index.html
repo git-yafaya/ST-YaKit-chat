@@ -72,6 +72,7 @@ code { font: .92em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
 .intro h1 { margin: 0 0 16px; font-size: clamp(32px, 5.4vw, 46px); line-height: 1.2; letter-spacing: -.01em; }
 .intro p { margin: 0; max-width: 34em; font-size: 17px; }
+.intro video { display: block; width: 100%; height: auto; margin-top: 28px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
 
 .task { padding-top: 72px; }
 .task > h2 { margin: 0 0 8px; font-size: clamp(24px, 3.4vw, 30px); line-height: 1.35; }
@@ -187,7 +188,12 @@ footer a { color: inherit; }
   <main>
     <section class="intro">
       <h1>三步导出第一份文件</h1>
-      <p>纪实是酒馆（SillyTavern）的扩展，把聊天清理干净，导出成 TXT、电子书等文件。照着图上圈出来的地方点就行。</p>
+      <p>纪实是酒馆（SillyTavern）的扩展，把聊天清理干净，导出成 TXT、电子书等文件。先看 1 分半的视频，或者直接照着图上圈出来的地方点。</p>
+      <!-- 视频放在 media 分支，不进主分支，用户安装扩展时就不会一起下载 -->
+      <video id="video" controls playsinline preload="none" poster="images/tutorial.jpg" width="1920" height="1080" aria-label="纪实新手教程视频，有字幕和配乐，没有人声">
+        <source src="https://cdn.jsdelivr.net/gh/git-yafaya/ST-YaKit-chat@media/tutorial.mp4" type="video/mp4">
+        <source src="https://raw.githubusercontent.com/git-yafaya/ST-YaKit-chat/media/tutorial.mp4" type="video/mp4">
+      </video>
     </section>
 
     <section class="task" id="install">

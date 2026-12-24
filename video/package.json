@@ -10,7 +10,7 @@
     "studio": "remotion studio src/index.js",
     "prerender": "node scripts/music.js",
     "render": "remotion render src/index.js Video out/master.mp4",
-    "postrender": "ffmpeg -v error -y -i out/master.mp4 -c:v libx264 -preset slower -crf 27 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart out/tutorial.mp4",
+    "postrender": "ffmpeg -v error -y -i out/master.mp4 -c:v libx264 -preset slower -crf 29 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart out/tutorial.mp4",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {

@@ -4,7 +4,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `index.html` | 指南正文，样式和脚本都写在文件里，没有外部依赖 |
+| `index.html` | 指南正文，样式和脚本都写在文件里；除了教程视频，没有外部依赖 |
 | `images/` | 界面截图（WebP），文件名和 `index.html` 里的 `data-shot` 对应 |
 | `.nojekyll` | 告诉 GitHub Pages 原样发布，不走 Jekyll |
 
@@ -27,6 +27,16 @@ cd video && npm install && npm run capture:docs -- ~/Sillytavern
 ```
 
 图片尺寸和高亮框的位置会自动写回 `index.html` 的 `<figure data-shot>`，不要手动改这两处。新增一张图时，在 `docs.js` 里加一行 `shot('名字', …)`，网页里加对应的 `<figure>`。
+
+## 关于教程视频
+
+视频源码在 `video/`，成片放在单独的 `media` 分支（只有 `tutorial.mp4` 一个文件），网页通过 jsDelivr 播放，打不开时改用 GitHub 原始地址。不放进 `main`，是因为用户安装扩展时会下载整个主分支。
+
+```bash
+cd video && npm install && npm run capture:tutorial -- ~/Sillytavern && npm test && npm run render
+```
+
+成片输出到 `video/out/tutorial.mp4`，需要本机装有 ffmpeg。封面是 `images/tutorial.jpg`。jsDelivr 会缓存旧文件，更新视频时换一个文件名，并同步改 `index.html` 里的两个地址。
 
 ## 改内容时
 
