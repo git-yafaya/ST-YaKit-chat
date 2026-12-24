@@ -16,6 +16,7 @@ ST-YaKit-chat/
 ├── manifest.json           扩展声明：js 指向 src/index.js，css 指向 src/ui/style.css
 ├── NOTICE.md               更新公告，按版本从新到旧
 ├── docs/                   新手上手网页：index.html（单文件，样式脚本内联）+ images/ 截图，GitHub Pages 从这里发布
+├── video/                  网页截图的自动拍摄脚本（capture/），扩展运行时不加载
 ├── src/
 │   ├── index.js            入口：引用两个总文件，组装 YaKitChat，初始化界面
 │   ├── business.js         业务总文件：汇总全部业务模块，导出 { api, getContext }

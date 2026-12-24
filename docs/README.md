@@ -5,7 +5,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `index.html` | 指南正文，样式和脚本都写在文件里，没有外部依赖 |
-| `images/` | 界面截图（WebP，按出现顺序编号） |
+| `images/` | 界面截图（WebP），文件名和 `index.html` 里的 `data-shot` 对应 |
 | `.nojekyll` | 告诉 GitHub Pages 原样发布，不走 Jekyll |
 
 ## 怎么发布
@@ -18,9 +18,15 @@ https://git-yafaya.github.io/ST-YaKit-chat/
 
 ## 关于截图
 
-- 截图取自 SillyTavern 里的实际界面，主题为默认的「冷杉与海盐」。
-- 画面里的聊天正文、角色名和润色结果都换成了示例文字，不包含真实聊天内容。
-- 界面改版后需要重截：开着酒馆，用无头 Chrome 打开面板、按元素裁剪保存，再转成宽度 1800（手机图 900）的 WebP。
+截图由 `video/capture/docs.js` 自动拍摄：它会启动一个数据目录为空的 SillyTavern，装上本仓库**已提交**的纪实，建好示例聊天，再按指南的步骤操作一遍。聊天正文、角色名和润色结果都是示例文字，不读取本机酒馆的数据。
+
+界面改版后，先提交代码，再重拍（约一分钟）：
+
+```bash
+cd video && npm install && npm run capture:docs -- ~/Sillytavern
+```
+
+图片尺寸和高亮框的位置会自动写回 `index.html` 的 `<figure data-shot>`，不要手动改这两处。新增一张图时，在 `docs.js` 里加一行 `shot('名字', …)`，网页里加对应的 `<figure>`。
 
 ## 改内容时
 

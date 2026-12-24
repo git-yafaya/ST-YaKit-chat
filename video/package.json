@@ -1,0 +1,23 @@
+{
+  "name": "yakit-chat-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture:docs": "node capture/docs.js",
+    "music": "node scripts/music.js",
+    "prestudio": "node scripts/music.js",
+    "studio": "remotion studio src/index.js",
+    "prerender": "node scripts/music.js",
+    "render": "remotion render src/index.js Video out/video.mp4",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.3.0"
+  }
+}
