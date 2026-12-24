@@ -14,4 +14,5 @@ globalThis.YAKIT_THEMES = [
   { id: 'miemie', label: '咩咩', icon: '咩咩' },
   { id: 'neon', label: '霓虹夜城', icon: '霓虹夜城' },
   { id: 'christmas', label: '平安夜', icon: '平安夜' },
+  { id: 'snow', label: '圣诞初雪', icon: '圣诞初雪' },
 ];

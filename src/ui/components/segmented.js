@@ -95,6 +95,8 @@
     }
     button[data-dot="accent"]::after { background: var(--accent, #5B7FB0); }
     :host([size="sm"]) button[data-dot]::after { top: 2px; right: 4px; }
+    /* 选中时圆点压在点睛色上，有的主题两色相近，加一圈卡片色隔开 */
+    button:is([aria-checked="true"], [aria-selected="true"])[data-dot]::after { box-shadow: 0 0 0 1.5px var(--card-bg, #FFFFFF); }
 
     button:focus { outline: none; }
     button:focus-visible { outline: 1.5px solid var(--focus); outline-offset: 1px; }
