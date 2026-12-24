@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="20" viewBox="0 0 144 20">
+<!-- 彩灯灯泡，和另一张轮流明暗 -->
+<g fill="#EBC67C"><circle cx="36" cy="11.5" r="6.5" opacity="0.22"/><path d="M36 8.1c2 1.4 3 3 3 4.6a3 3 0 0 1-6 0c0-1.6 1-3.2 3-4.6z"/></g><path d="M34.7 7.9h2.6" stroke="#0F2119" stroke-width="2"/>
+<g fill="#EBC67C"><circle cx="84" cy="8.6" r="6.5" opacity="0.22"/><path d="M84 5.2c2 1.4 3 3 3 4.6a3 3 0 0 1-6 0c0-1.6 1-3.2 3-4.6z"/></g><path d="M82.7 5.0h2.6" stroke="#0F2119" stroke-width="2"/>
+<g fill="#A9CFDB"><circle cx="132" cy="8.6" r="6.5" opacity="0.22"/><path d="M132 5.2c2 1.4 3 3 3 4.6a3 3 0 0 1-6 0c0-1.6 1-3.2 3-4.6z"/></g><path d="M130.7 5.0h2.6" stroke="#0F2119" stroke-width="2"/>
+</svg>

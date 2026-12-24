@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="30" viewBox="0 0 480 30" preserveAspectRatio="none">
+<!-- 雪地，横向平铺：两头高度和坡度一致 -->
+<path d="M0 16C50 6 100 8 150 17S260 26 320 15S430 26 480 16V30H0Z" fill="#B9CDC6"/>
+<path d="M0 21C60 27 110 26 170 19S280 14 340 22S430 15 480 21V30H0Z" fill="#E4EDEA"/>
+</svg>

@@ -83,37 +83,26 @@
 .yakit-scope[data-theme="christmas"]:not(:root) {
   --card-edges: repeating-linear-gradient(135deg, #C25B4E 0 6px, #F0E6D6 6px 12px), linear-gradient(transparent, transparent);
 }
-/* 飘雪：垫在最底层，从顶部栏、卡片之间的空隙里露出来，不盖文字；只动 transform，不重绘 */
+/* 飘雪、彩灯、雪地都垫在最底层，从顶部栏和卡片的空隙里露出来，不盖文字 */
 .yakit-scope[data-theme="christmas"] :is(.yakit-dialog-header, .yakit-bottom-nav) { background: transparent; }
+/* 飘雪：图案 640px 一循环，只动 transform，不重绘 */
 .yakit-scope[data-theme="christmas"]:not(:root)::before,
 .yakit-scope[data-theme="christmas"] body::before,
 .yakit-scope[data-theme="christmas"] body::after {
-  --flake: color-mix(in oklab, #F7FAFA 62%, transparent) calc(var(--flake-size) - 1px), transparent var(--flake-size);
-  --flake-size: 3px;
   content: "";
   position: fixed;
   inset: -640px 0 0;
   z-index: -1;
   pointer-events: none;
-  /* 每种雪花的横向间距都不同，免得排成格子；高度要能整除 640px，循环才接得上 */
-  background:
-    radial-gradient(circle at 18% 12%, var(--flake)) 0 0 / 383px 320px,
-    radial-gradient(circle at 64% 34%, var(--flake)) 0 0 / 311px 640px,
-    radial-gradient(circle at 36% 66%, var(--flake)) 0 0 / 457px 320px,
-    radial-gradient(circle at 84% 86%, var(--flake)) 0 0 / 347px 640px,
-    radial-gradient(circle at 50% 51%, var(--flake)) 0 0 / 271px 640px,
-    radial-gradient(circle at 25% 79%, var(--flake)) 0 0 / 419px 640px,
-    radial-gradient(circle at 72% 21%, var(--flake)) 0 0 / 503px 320px;
-  animation: yakit-snowfall 36s linear infinite;
+  background: url("../icons/christmas/snow-near.svg");
+  animation: yakit-snowfall 32s linear infinite;
 }
 /* 弹窗用 absolute，才会被它的圆角裁掉 */
 .yakit-scope[data-theme="christmas"]:not(:root)::before { position: absolute; }
-/* 远处的雪：更小、更淡、更慢，横向错开 */
+/* 远处的雪更慢 */
 .yakit-scope[data-theme="christmas"] body::after {
-  --flake-size: 2.2px;
-  left: -167px;
-  opacity: 0.6;
-  animation-duration: 64s;
+  background-image: url("../icons/christmas/snow-far.svg");
+  animation-duration: 60s;
 }
 @keyframes yakit-snowfall {
   25% { transform: translate(8px, 160px); }
@@ -121,10 +110,53 @@
   75% { transform: translate(-8px, 480px); }
   100% { transform: translate(0, 640px); }
 }
+/* 彩灯：挂在弹窗顶边，两组灯泡轮流明暗 */
+.yakit-scope[data-theme="christmas"] .yakit-dialog-header {
+  position: relative;
+  background: url("../icons/christmas/light-wire.svg") repeat-x;
+}
+.yakit-scope[data-theme="christmas"] .yakit-dialog-header::before,
+.yakit-scope[data-theme="christmas"] .yakit-dialog-header::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 20px;
+  pointer-events: none;
+  background: url("../icons/christmas/light-a.svg") repeat-x;
+  animation: yakit-twinkle 3.6s ease-in-out infinite alternate;
+}
+.yakit-scope[data-theme="christmas"] .yakit-dialog-header::after {
+  background-image: url("../icons/christmas/light-b.svg");
+  animation-delay: -3.6s;
+}
+@keyframes yakit-twinkle {
+  from { opacity: 1; }
+  to { opacity: 0.4; }
+}
+/* 雪地和圣诞树：站在面板底边，树在卡片两侧的空白里 */
+:root.yakit-scope[data-theme="christmas"]::before {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 92px;
+  pointer-events: none;
+  background:
+    url("../icons/christmas/ground.svg") left bottom / 480px 18px repeat-x,
+    url("../icons/christmas/tree.svg") left 4px bottom 6px / 48px auto no-repeat,
+    url("../icons/christmas/tree.svg") right 6px bottom 4px / 40px auto no-repeat;
+}
+/* 手机上卡片几乎占满宽度，树缩小到能在卡片下方整棵露出来 */
+@media (max-width: 600px) {
+  :root.yakit-scope[data-theme="christmas"]::before { background-size: 480px 14px, 21px auto, 17px auto; }
+}
 @media (prefers-reduced-motion: reduce) {
   .yakit-scope[data-theme="christmas"]:not(:root)::before,
   .yakit-scope[data-theme="christmas"] body::before,
-  .yakit-scope[data-theme="christmas"] body::after { animation: none; }
+  .yakit-scope[data-theme="christmas"] body::after,
+  .yakit-scope[data-theme="christmas"] .yakit-dialog-header::before,
+  .yakit-scope[data-theme="christmas"] .yakit-dialog-header::after { animation: none; }
 }
 
 /* ---------- 没选主题时，系统是深色就用「深色」 ---------- */
