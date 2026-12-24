@@ -467,7 +467,7 @@ ST-YaKit-chat/
 
 | 键 | 默认 | 含义 |
 | --- | --- | --- |
-| `yakit-theme` | `fir` | 主题 id：`tavern`（跟随ST）、`light`、`dark`、`fir`、`fig`、`olive`、`orange`、`miemie`（咩咩）、`neon`（霓虹夜城）、`christmas`（平安夜）、`snow`（圣诞初雪） |
+| `yakit-theme` | `fir` | 主题 id：`tavern`（跟随ST）、`light`、`dark`、`fir`、`fig`、`olive`、`orange`、`miemie`（咩咩）、`neon`（霓虹夜城）、`christmas`（圣诞节） |
 | `yakit-nav` | `auto` | 导航栏位置 `auto` / `top` / `bottom` |
 | `yakit-theme-switch` | `auto` | 设置页主题选择区 `auto` / `icon` / `select` |
 | `yakit-tavern-theme-v2` | 首次使用时生成 | 「跟随ST」取色结果与美化指纹 |
@@ -1255,7 +1255,7 @@ polish.saveSettings({ ...(polish.loadSettings() ?? {}), worldInfo: true });
 
 **已实现（含界面，已通过整体复测）**
 - 文本导出页：导出预览、正则匹配、导出设置抽屉（楼层范围、消息类型、格式、文件名）、TXT / Markdown / EPUB 导出
-- 弹窗外壳：魔法棒入口、上方文字页签 / 下方图标导航、十一套主题、设置页（更新、主题、导航栏位置；组件示例默认隐藏）
+- 弹窗外壳：魔法棒入口、上方文字页签 / 下方图标导航、十套主题、设置页（更新、主题、导航栏位置；组件示例默认隐藏）
 - 插件更新：`updater` 两个接口
 - 导出预设：列表、切换、重命名、复制、导出、删除、导入，备份与恢复，导出页底部下拉框与「更新预设」（单套切换部分已复测，叠加为 v0.7.0 新增）
 
